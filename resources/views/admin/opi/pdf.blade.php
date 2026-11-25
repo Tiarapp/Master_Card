@@ -2065,7 +2065,11 @@
       }
 
       table.sheet0 tr.row16 {
-        height: 50.25pt
+        height: 23.25pt
+      }
+
+      table.sheet0 tr.row16-spacer {
+        height: 23.25pt
       }
 
       table.sheet0 tr.row17 {
@@ -2287,11 +2291,11 @@
           <td class="column0">&nbsp;</td>
           <td class="column1 style70 s style44" colspan="9">PT. SARANA PACKAGING AGRAPANA</td>
           @php
-              if ($opi2->fsc == 0) {
-                echo '<td class="column10 style2 null"></td>';
-              } else {
-                echo '<td class="column10 style2 null"><img src="' . asset('images/tes.png') . '" alt="" width="50" height="50"></td>';
-              }
+            //   if ($opi2->fsc == 0) {
+            //     echo '<td class="column10 style2 null"></td>';
+            //   } else {
+            //     echo '<td class="column10 style2 null"><img src="' . asset('images/tes.png') . '" alt="" width="50" height="50"></td>';
+            //   }
           @endphp
           <td class="column11 style3 null"></td>
         </tr>
@@ -2452,7 +2456,7 @@
         </tr>
         <tr class="row14">
           <td class="column0">&nbsp;</td>
-          <td class="column1 style9 s style18" colspan="7" rowspan="3">{{ $opi2->keterangan != '' ? $opi2->ketkontrak . ', ' .$opi2->keterangan : $opi2->ketkontrak }}</td>
+          <td class="column1 style9 s style18" colspan="7" rowspan="4">{{ $opi2->keterangan != '' ? $opi2->ketkontrak . ', ' .$opi2->keterangan : $opi2->ketkontrak }}</td>
           <td class="column6 style12 null"></td>
           <td class="column7 style49 s">Isi Colly</td>
           <td class="column8 style30 s">{{ $opi2->koli }} pcs</td>
@@ -2473,6 +2477,17 @@
           <td class="column7 style51 s">Bentuk</td>
           <td class="column8 style62 s style62" colspan="3">{{ $opi2->tipeBox }}</td>
           <td class="column11 style72 null"></td>
+        </tr>
+        <tr class="row16-spacer">
+          <td class="column0">&nbsp;</td>
+          <td class="column1 style15 null"></td>
+          <td class="column2 style15 null">FSC</td>
+          <td class="column3 style15 s" colspan="3">{{ $opi2->fsc == 0 ? 'Tidak' : 'Ya' }}</td>
+          <td class="column4 style15 null"></td>
+          <td class="column5 style15 null"></td>
+          <td class="column6 style15 null"></td>
+          <td class="column7 style15 null"></td>
+          <td class="column8 style15 null"></td>
         </tr>
         <tr class="row17">
           <td class="column0">&nbsp;</td>

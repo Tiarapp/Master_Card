@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Faktur - FA0001/X/26</title>
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 8mm;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #dfe3e8;
+      color: #000;
+      font: 10px Arial, Helvetica, sans-serif;
+    }
+
+    .sheet {
+      width: 281mm;
+      min-height: 194mm;
+      margin: 12px auto;
+      padding: 6mm 7mm 4mm;
+      background: #fff;
+    }
+
+    .company-name {
+      margin: 0;
+      font-size: 15px;
+      font-weight: bold;
+    }
+
+    .company-address {
+      margin: 2px 0 0;
+      line-height: 1.25;
+    }
+
+    h1 {
+      margin: -7px 0 25px;
+      font-size: 15px;
+      text-align: center;
+    }
+
+    .details {
+      display: grid;
+      grid-template-columns: 60% 40%;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+
+    .detail-row {
+      display: grid;
+      grid-template-columns: 75px 8px 1fr;
+    }
+
+    .invoice-details .detail-row {
+      grid-template-columns: 60px 8px 1fr;
+    }
+
+    .address {
+      white-space: pre-line;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .items {
+      table-layout: fixed;
+      border-top: 3px double #000;
+      border-bottom: 1px solid #000;
+    }
+
+    .items th,
+    .items td {
+      padding: 2px 2px;
+      vertical-align: top;
+    }
+
+    .items thead tr:last-child {
+      border-bottom: 1px solid #000;
+    }
+
+    .items th {
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .items td {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .items .description {
+      text-align: left;
+      white-space: normal;
+    }
+
+    .items .product-code {
+      padding-left: 15px;
+    }
+
+    .items .unit {
+      text-align: center;
+    }
+
+    .items tbody td {
+      padding-bottom: 5px;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: 50% 37%;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 5px;
+      line-height: 1.35;
+    }
+
+    .amount-words {
+      margin: 0 0 21px;
+    }
+
+    .amount-words span {
+      display: block;
+      padding: 2px 8px 0;
+    }
+
+    .bank-details {
+      border: 1px solid #000;
+      padding: 4px 5px 8px;
+    }
+
+    .bank-details p {
+      margin: 0;
+    }
+
+    .bank-details .notice {
+      margin-top: 5px;
+    }
+
+    .bank-details .bank {
+      margin-top: 9px;
+    }
+
+    .bank-details .fsc {
+      margin-top: 6px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .totals td {
+      padding: 0 0 2px;
+      vertical-align: top;
+    }
+
+    .totals td:last-child {
+      padding-left: 8px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .totals .payable {
+      font-weight: bold;
+    }
+
+    .signature {
+      margin-top: 12px;
+      text-align: center;
+      line-height: 1.8;
+    }
+
+    .print-actions {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+    }
+
+    .print-actions button {
+      border: 0;
+      border-radius: 4px;
+      padding: 9px 14px;
+      background: #1f4f79;
+      color: #fff;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    @media print {
+      body { background: #fff; }
+      .sheet {
+        width: 281mm;
+        min-height: 194mm;
+        margin: 0;
+        padding: 4mm 5mm 2mm;
+      }
+      .print-actions { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-actions">
+    <button type="button" onclick="window.print()">Cetak Faktur</button>
+  </div>
+
+  <main class="sheet">
+    <header>
+      <p class="company-name">PT. SARANA PACKAGING AGRAPANA</p>
+      <p class="company-address">DS. KEMBANGBAHU, KEC. MANTUP, KAB. LAMONGAN<br>
+        0821-4037-4626 / 0859-3225-6038</p>
+      <h1>FAKTUR</h1>
+    </header>
+
+    <section class="details">
+      <div>
+        <div class="detail-row"><span>Nama Customer</span><span>:</span><span>USAHA SEHATI JAYA</span></div>
+        <div class="detail-row">
+          <span>Alamat</span><span>:</span>
+          <span class="address">JL ZAMHURI, 29-31, RUNGKUT TENGAH, GUNUNG ANYAR,
+KOTA SURABAYA, JAWA TIMUR, 60293
+SURABAYA</span>
+        </div>
+      </div>
+      <div class="invoice-details">
+        <div class="detail-row"><span>Surat jalan</span><span>:</span><span>CA-226100001</span></div>
+        <div class="detail-row"><span>Faktur No.</span><span>:</span><strong>FA0001/X/26</strong></div>
+        <div class="detail-row"><span>Tanggal</span><span>:</span><span>24-10-2026</span></div>
+        <div class="detail-row"><span>Pembayaran</span><span>:</span><span>30 hari / 23-11-2026</span></div>
+      </div>
+    </section>
+
+    <table class="items">
+      <colgroup>
+        <col style="width: 36%"><col style="width: 5%"><col style="width: 6%">
+        <col style="width: 5%"><col style="width: 8%">
+        <col style="width: 4%"><col style="width: 4%"><col style="width: 4%"><col style="width: 4%">
+        <col style="width: 6%"><col style="width: 14%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th colspan="5"></th>
+          <th colspan="4">Discount</th>
+          <th colspan="2"></th>
+        </tr>
+        <tr>
+          <th class="description">Kode Brg / &nbsp; Jenis Barang</th>
+          <th>Sat</th><th>Crt</th><th>Ecr</th><th>Harga</th>
+          <th>1</th><th>2</th><th>3</th><th>4</th><th>Disc</th><th>Jumlah</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="description"><span class="product-code">LBF.01.01.S20.68900.001</span><br>BOX GOPEK 1000 (60 PACK)</td>
+          <td class="unit">PCS</td><td>4,840</td><td>0</td><td>3,729.72</td>
+          <td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.00</td><td>18,051,844.80</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <section class="summary">
+      <div>
+        <p class="amount-words">Terbilang :
+          <span>Dua puluh juta tiga puluh tujuh ribu lima ratus empat puluh<br>
+            tujuh rupiah dan tujuh puluh tiga sen</span>
+        </p>
+        <div class="bank-details">
+          <p>PEMBAYARAN KE REKENING :</p>
+          <p>PT. SARANA PACKAGING AGRAPANA</p>
+          <p class="notice">PEMBAYARAN DIANGGAP LUNAS APABILA CEK/GIRO TELAH CAIR</p>
+          <p class="bank">DANAMON<br>0077.0017.6220</p>
+          <p class="fsc">Product claimed as FSC Recycled 100%<br>
+            FSC Certificate code : SCS-FM/COC-008963<br>
+            Valid from 01/01/2026 to 31/12/2026</p>
+        </div>
+      </div>
+      <div>
+        <table class="totals">
+          <tbody>
+            <tr><td>Jumlah harga</td><td>18,051,844.80</td></tr>
+            <tr><td>Potongan harga</td><td>0.00</td></tr>
+            <tr><td>PPN</td><td>1,985,702.93</td></tr>
+            <tr><td>PPH 22</td><td>0.00</td></tr>
+            <tr class="payable"><td>JUMLAH YANG HARUS DIBAYAR</td><td>20,037,547.73</td></tr>
+          </tbody>
+        </table>
+        <div class="signature">PT. SARANA PACKAGING AGRAPANA<br>S.E. &amp; O</div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
