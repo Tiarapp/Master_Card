@@ -17,6 +17,9 @@ class MemoMastercard extends Model
         'customer',
         'barang',
         'keterangan',
+        'panjang',
+        'lebar',
+        'tinggi',
         'created_by',
         'updated_by'
     ];

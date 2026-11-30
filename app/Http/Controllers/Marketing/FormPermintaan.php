@@ -11,7 +11,7 @@ use Yajra\DataTables\DataTables;
 
 class FormPermintaan extends Controller
 {
-    public function getPermintaan() 
+    public function getPermintaan()
     {
         $permintaan = MemoMastercard::orderBy('id', 'Desc');
 
@@ -39,7 +39,7 @@ class FormPermintaan extends Controller
     {
         $periode = date('Y');
         $getLastID = MemoMastercard::where('tanggal', 'LIKE', $periode.'%')->get();
-        
+
         $kode = str_pad(count($getLastID)+1,4, '0', STR_PAD_LEFT) ;
 
         MemoMastercard::create([
@@ -48,7 +48,10 @@ class FormPermintaan extends Controller
             'customer' => $request->cust,
             'barang' => $request->barang,
             'keterangan' => $request->keterangan,
-            'created_by' => Auth::user()->name 
+            'panjang' => $request->panjang,
+            'lebar' => $request->lebar,
+            'tinggi' => $request->tinggi,
+            'created_by' => Auth::user()->name
         ]);
 
         Tracking::create([
@@ -56,7 +59,7 @@ class FormPermintaan extends Controller
             'tipe'   => 'Form Permintaan',
             'event'  => 'Tambah Form Permintaan '.$kode,
             'before' => '-',
-            'after'  => 'Kode: '.$kode.', Customer: '.$request->cust.', Barang: '.$request->barang,
+            'after'  => 'Kode: '.$kode.', Customer: '.$request->cust.', Barang: '.$request->barang.', Panjang: '.$request->panjang.', Lebar: '.$request->lebar.', Tinggi: '.$request->tinggi,
         ]);
         return redirect('admin/marketing/formpermintaan')->with('success', "Data Berhasil disimpan dengan kode = ". $kode);
     }
@@ -78,12 +81,18 @@ class FormPermintaan extends Controller
             'customer'   => $memo->customer,
             'barang'     => $memo->barang,
             'keterangan' => $memo->keterangan,
+            'panjang' => $memo->panjang,
+            'lebar' => $memo->lebar,
+            'tinggi' => $memo->tinggi,
         ]);
 
         $memo->tanggal = $request->input('tanggal');
         $memo->customer = $request->input('customer');
         $memo->barang = $request->input('barang');
         $memo->keterangan = $request->input('keterangan');
+        $memo->panjang = $request->input('panjang');
+        $memo->lebar = $request->input('lebar');
+        $memo->tinggi = $request->input('tinggi');
         $memo->updated_by = Auth::user()->name;
 
         $memo->save();
@@ -97,6 +106,9 @@ class FormPermintaan extends Controller
                 'customer'   => $request->input('customer'),
                 'barang'     => $request->input('barang'),
                 'keterangan' => $request->input('keterangan'),
+                'panjang' => $request->input('panjang'),
+                'lebar' => $request->input('lebar'),
+                'tinggi' => $request->input('tinggi'),
             ]),
         ]);
 
