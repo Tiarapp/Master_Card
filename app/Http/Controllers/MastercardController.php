@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Exports\McExport;
-use App\Models\Customer;
 use App\Models\DetPHP;
 use App\Models\Mastercard;
 use App\Models\Number_Sequence;
 use App\Models\Tracking;
 use App\Services\CrossDatabaseRelationService;
 use App\Services\MastercardApprovalService;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -199,27 +199,72 @@ class MastercardController extends Controller
     */
     public function create()
     {
-        $nomer = Number_Sequence::where('noBukti', '=', 'mastercard')->first();
-        $cust = Customer::all();
-        $substance = DB::table('substance')
-        ->leftJoin('jenis_gram as linerAtas', 'jenisGramLinerAtas_id', '=', 'linerAtas.id')
-        ->leftJoin('jenis_gram as bf', 'jenisGramFlute1_id', '=', 'bf.id')
-        ->leftJoin('jenis_gram as linerTengah', 'jenisGramLinerTengah_id', '=', 'linerTengah.id')
-        ->leftJoin('jenis_gram as cf', 'jenisGramFlute2_id', '=', 'cf.id')
-        ->leftJoin('jenis_gram as linerBawah', 'jenisGramLinerBawah_id', '=', 'linerBawah.id')
-        ->select('substance.*', 'linerAtas.gramKertas AS linerAtas', 'bf.gramKertas AS bf', 'linerTengah.gramKertas AS linerTengah', 'cf.gramKertas AS cf', 'linerBawah.gramKertas AS linerBawah')
-        ->get();
-        $box = DB::table('box')->get();
         $joint = DB::table('joint')->get();
-        $koli = DB::table('koli')->get();
 
-        return view('admin.mastercard.create', compact([
-            'cust',
-            'substance',
-            'box',
-            'joint',
-            'koli'
-        ]));
+        return view('admin.mastercard.create', compact('joint'));
+    }
+
+    public function createCustomers(Request $request)
+    {
+        $columns = ['Kode', 'Nama', 'AlamatKantor', 'TelpKantor', 'FaxKantor', 'AlamatKirim'];
+        $query = DB::connection('firebird')->table('TCustomer')->select($columns);
+
+        return $this->createTableData($request, $query, $columns);
+    }
+
+    public function createSubstances(Request $request)
+    {
+        $columns = [
+            'substance.id', 'substance.kode', 'substance.namaMc', 'substance.namaLog',
+            'linerAtas.gramKertas', 'bf.gramKertas', 'linerTengah.gramKertas',
+            'cf.gramKertas', 'linerBawah.gramKertas',
+        ];
+        $query = DB::table('substance')
+            ->leftJoin('jenis_gram as linerAtas', 'jenisGramLinerAtas_id', '=', 'linerAtas.id')
+            ->leftJoin('jenis_gram as bf', 'jenisGramFlute1_id', '=', 'bf.id')
+            ->leftJoin('jenis_gram as linerTengah', 'jenisGramLinerTengah_id', '=', 'linerTengah.id')
+            ->leftJoin('jenis_gram as cf', 'jenisGramFlute2_id', '=', 'cf.id')
+            ->leftJoin('jenis_gram as linerBawah', 'jenisGramLinerBawah_id', '=', 'linerBawah.id')
+            ->select(
+                'substance.id', 'substance.kode', 'substance.namaMc', 'substance.namaLog',
+                'linerAtas.gramKertas as linerAtas', 'bf.gramKertas as bf',
+                'linerTengah.gramKertas as linerTengah', 'cf.gramKertas as cf',
+                'linerBawah.gramKertas as linerBawah'
+            );
+
+        return $this->createTableData($request, $query, $columns);
+    }
+
+    private function createTableData(Request $request, Builder $query, array $columns)
+    {
+        $total = (clone $query)->count();
+        $search = trim((string) $request->input('search.value', ''));
+
+        if ($search !== '') {
+            $search = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtoupper($search, 'UTF-8'));
+            $query->where(function ($query) use ($columns, $search) {
+                foreach ($columns as $column) {
+                    $wrapped = $query->getGrammar()->wrap($column);
+                    $query->orWhereRaw("UPPER($wrapped) LIKE ? ESCAPE '!'", ['%' . $search . '%']);
+                }
+            });
+        }
+
+        $filtered = $search === '' ? $total : (clone $query)->count();
+        $order = (int) $request->input('order.0.column', 0);
+        $direction = $request->input('order.0.dir') === 'desc' ? 'desc' : 'asc';
+        $length = max(1, min((int) $request->input('length', 10), 100));
+        $start = max(0, (int) $request->input('start', 0));
+
+        $rows = $query->orderBy($columns[$order] ?? $columns[0], $direction)
+            ->offset($start)->limit($length)->get();
+
+        return response()->json([
+            'draw' => (int) $request->input('draw', 0),
+            'recordsTotal' => $total,
+            'recordsFiltered' => $filtered,
+            'data' => $rows,
+        ]);
 
     }
 

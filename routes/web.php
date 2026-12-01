@@ -336,6 +336,8 @@ Route::middleware(['auth'])->group(function (){
         Route::get('/', 'MastercardController@index_new')->middleware(['auth'])->name('index_new');
         Route::get('/dc', 'MastercardController@indexdc')->middleware(['auth'])->name('dc');
         Route::get('/create', 'MastercardController@create')->name('create');
+        Route::get('/create/customers', 'MastercardController@createCustomers')->name('create.customers');
+        Route::get('/create/substances', 'MastercardController@createSubstances')->name('create.substances');
         Route::post('/store', 'MastercardController@store')->name('store');
         Route::post('/{id}/generate-firebird', 'MastercardFirebirdItemController@store')->middleware('auth')->name('generate_firebird');
         Route::get('/edit/{id}', 'MastercardController@edit')->name('edit');

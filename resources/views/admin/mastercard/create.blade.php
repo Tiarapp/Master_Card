@@ -1,9 +1,5 @@
 @extends('admin.templates.partials.default')
 
-<!-- Select2 CSS -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap4-theme@1.0.0/dist/select2-bootstrap4.min.css" />
-
 <style>
 /* Custom Select2 Styling */
 .select2-container--bootstrap4 .select2-selection--single {
@@ -173,25 +169,7 @@
                                                                                     <th scope="col">Alamat Kirim</th>
                                                                                 </tr>
                                                                             </thead>
-                                                                            <tbody>
-                                                                                <?php
-                                                                                if (!empty($cust)) {
-                                                                                    foreach ($cust as $data) { ?>
-                                                                                        <tr>
-                                                                                            <td scope="row">{{ $data->Kode }}</td>
-                                                                                            <td>{{ $data->Nama }}</td>
-                                                                                            <td>{{ $data->AlamatKantor }}</td>
-                                                                                            <td>{{ $data->TelpKantor }}</td>
-                                                                                            <td>{{ $data->FaxKantor }}</td>
-                                                                                            <td>{{ $data->AlamatKirim }}</td>
-                                                                                        </tr>
-                                                                                        <?php
-                                                                                    }
-                                                                                } else {
-                                                                                    echo "<tr><td colspan='6' class='text-center'>Data Customer Kosong</td></tr>";
-                                                                                }
-                                                                                ?>
-                                                                            </tbody>
+                                                                            <tbody></tbody>
                                                                         </table>
                                                                     </div>
                                                                 </div>
@@ -553,24 +531,7 @@
                                                                             <th scope="col">Liner Bawah</th>
                                                                         </tr>
                                                                     </thead>
-                                                                    <tbody>
-                                                                        <?php
-                                                                        foreach ($substance as $data) { ?>
-                                                                            <tr>
-                                                                                <td scope="row">{{ $data->id }}</td>
-                                                                                <td>{{ $data->kode }}</td>
-                                                                                <td>{{ $data->namaMc }}</td>
-                                                                                <td>{{ $data->namaLog }}</td>
-                                                                                <td>{{ $data->linerAtas }}</td>
-                                                                                <td>{{ $data->bf }}</td>
-                                                                                <td>{{ $data->linerTengah }}</td>
-                                                                                <td>{{ $data->cf }}</td>
-                                                                                <td>{{ $data->linerBawah }}</td>
-                                                                            </tr>
-                                                                            <?php
-                                                                        }
-                                                                        ?>
-                                                                    </tbody>
+                                                                    <tbody></tbody>
                                                                 </table>
                                                             </div>
                                                         </div>
@@ -625,25 +586,7 @@
                                                                             <th scope="col">Liner Bawah</th>
                                                                         </tr>
                                                                     </thead>
-                                                                    <tbody>
-                                                                        <?php
-                                                                        $no = 1;
-                                                                        foreach ($substance as $data) { ?>
-                                                                            <tr>
-                                                                                <td scope="row">{{ $data->id }}</td>
-                                                                                <td>{{ $data->kode }}</td>
-                                                                                <td>{{ $data->namaMc }}</td>
-                                                                                <td>{{ $data->namaLog }}</td>
-                                                                                <td>{{ $data->linerAtas }}</td>
-                                                                                <td>{{ $data->bf }}</td>
-                                                                                <td>{{ $data->linerTengah }}</td>
-                                                                                <td>{{ $data->cf }}</td>
-                                                                                <td>{{ $data->linerBawah }}</td>
-                                                                            </tr>
-                                                                            <?php
-                                                                        }
-                                                                        ?>
-                                                                    </tbody>
+                                                                    <tbody></tbody>
                                                                 </table>
                                                             </div>
                                                         </div>
@@ -820,10 +763,7 @@
 @endsection
 
 @section('javascripts')
-<script src="https://cdn.datatables.net/1.10.23/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/select/1.3.1/js/dataTables.select.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/1.6.5/js/dataTables.buttons.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="{{ asset('asset/plugins/datatables-select/js/dataTables.select.min.js') }}"></script>
 <script type="text/javascript">
     // Ensure jQuery is loaded before proceeding
     function waitForJQuery(callback) {
@@ -859,16 +799,6 @@
             } else {
                 $('.berat-roll').hide();
             }
-        });
-
-        // Window load handler for final initialization
-        $(window).on('load', function() {
-
-
-            // Final initialization attempt
-            setTimeout(function() {
-                initializeSelect2();
-            }, 500);
         });
 
         function initializeSelect2() {
@@ -1094,22 +1024,23 @@
         }
     });
 
-    $(".customer").ready(function(){
+    $('#List-Customer').one('shown.bs.modal', function(){
 
         var table = $("#data_customer").DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: "{{ route('mastercard.create.customers') }}",
+            columns: ['Kode', 'Nama', 'AlamatKantor', 'TelpKantor', 'FaxKantor', 'AlamatKirim'].map(function (field) {
+                return { data: field, defaultContent: '', render: $.fn.dataTable.render.text() };
+            }),
             select: true,
         });
 
         $('#data_customer tbody').on( 'click', 'td', function () {
             var cust = (table.row(this).data());
-
-            // document.getElementById('customer_id').value = cust[0]    ;
-            document.getElementById('customer').value = cust[1];
-            // document.getElementById('alamatKirim').value = cust[5];
-            // document.getElementById('telp').value = cust[3];
-            // document.getElementById('fax').value = cust[4];
-
-
+            if (cust) {
+                document.getElementById('customer').value = cust.Nama;
+            }
         } );
     } );
 
@@ -1198,7 +1129,7 @@
     } );
 
     //Datatable Box
-    $(".Box").ready(function(){
+    $('#Box').one('shown.bs.modal', function(){
 
         var table = $("#data_box").DataTable({
             processing: true,
@@ -1309,46 +1240,56 @@
     }
 
 
-    $(".SubstanceKontrak").ready(function(){
-
-        var table = $("#data_substanceKontrak").DataTable({
-            select: true,
+    function substanceTable(selector) {
+        return $(selector).DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: "{{ route('mastercard.create.substances') }}",
+            columns: ['id', 'kode', 'namaMc', 'namaLog', 'linerAtas', 'bf', 'linerTengah', 'cf', 'linerBawah'].map(function (field) {
+                return { data: field, defaultContent: '', render: $.fn.dataTable.render.text() };
+            }),
+            select: true
         });
+    }
+
+    $('#SubstanceKontrak').one('shown.bs.modal', function(){
+
+        var table = substanceTable('#data_substanceKontrak');
 
         $('#data_substanceKontrak tbody').on( 'click', 'td', function () {
             var SubstanceKontrak = (table.row(this).data());
+            if (!SubstanceKontrak) return;
 
-            document.getElementById('Katas').value = SubstanceKontrak[4]    ;
-            document.getElementById('Kbf').value = SubstanceKontrak[5];
-            document.getElementById('Ktengah').value = SubstanceKontrak[6];
-            document.getElementById('Kcf').value = SubstanceKontrak[7];
-            document.getElementById('Kbawah').value = SubstanceKontrak[8];
+            document.getElementById('Katas').value = SubstanceKontrak.linerAtas ?? '';
+            document.getElementById('Kbf').value = SubstanceKontrak.bf ?? '';
+            document.getElementById('Ktengah').value = SubstanceKontrak.linerTengah ?? '';
+            document.getElementById('Kcf').value = SubstanceKontrak.cf ?? '';
+            document.getElementById('Kbawah').value = SubstanceKontrak.linerBawah ?? '';
 
-            document.getElementById('substanceKontrak_id').value = SubstanceKontrak[0];
-            document.getElementById('subskontrak').value = SubstanceKontrak[2];
+            document.getElementById('substanceKontrak_id').value = SubstanceKontrak.id;
+            document.getElementById('subskontrak').value = SubstanceKontrak.namaMc;
 
             getGramKontrak();
             // getLuasDC();
         } );
     } );
 
-    $(".SubstanceProduksi").ready(function(){
+    $('#SubstanceProduksi').one('shown.bs.modal', function(){
 
-        var table = $("#data_substanceProduksi").DataTable({
-            select: true,
-        });
+        var table = substanceTable('#data_substanceProduksi');
 
         $('#data_substanceProduksi tbody').on( 'click', 'td', function () {
             var SubstanceProduksi = (table.row(this).data());
+            if (!SubstanceProduksi) return;
 
-            document.getElementById('Patas').value = SubstanceProduksi[4];
-            document.getElementById('Pbf').value = SubstanceProduksi[5];
-            document.getElementById('Ptengah').value = SubstanceProduksi[6];
-            document.getElementById('Pcf').value = SubstanceProduksi[7];
-            document.getElementById('Pbawah').value = SubstanceProduksi[8];
+            document.getElementById('Patas').value = SubstanceProduksi.linerAtas ?? '';
+            document.getElementById('Pbf').value = SubstanceProduksi.bf ?? '';
+            document.getElementById('Ptengah').value = SubstanceProduksi.linerTengah ?? '';
+            document.getElementById('Pcf').value = SubstanceProduksi.cf ?? '';
+            document.getElementById('Pbawah').value = SubstanceProduksi.linerBawah ?? '';
 
-            document.getElementById('substanceProduksi_id').value = SubstanceProduksi[0];
-            document.getElementById('subsProduksi').value = SubstanceProduksi[2];
+            document.getElementById('substanceProduksi_id').value = SubstanceProduksi.id;
+            document.getElementById('subsProduksi').value = SubstanceProduksi.namaMc;
 
             getGramProduksi();
         } );
