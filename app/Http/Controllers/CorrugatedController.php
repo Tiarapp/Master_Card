@@ -56,6 +56,17 @@ class CorrugatedController extends Controller
         return view('admin.plan.corr.import');
     }
 
+    private function mcLabel($mc): string
+    {
+        $kode = trim((string) $mc->kode);
+        $rev = strtoupper(trim((string) $mc->revisi));
+        $rev = preg_replace('/^R/', '', $rev);
+
+        return ($rev === '' || (int) $rev === 0 && ctype_digit($rev))
+            ? $kode
+            : $kode . '-R' . $rev;
+    }
+
     public function importPreview(Request $request, CorrPlanPdfParser $parser)
     {
         $request->validate([
@@ -89,9 +100,9 @@ class CorrugatedController extends Controller
             } elseif ($opi->plan_corr) {
                 $row['status'] = 'warning';
                 $row['status_text'] = 'OPI sudah pernah di-plan';
-            } elseif ($opi->mc && strcasecmp(trim($opi->mc->kode), $row['mc_kode']) !== 0) {
+            } elseif ($opi->mc && strcasecmp($this->mcLabel($opi->mc), $row['mc_kode']) !== 0) {
                 $row['status'] = 'warning';
-                $row['status_text'] = 'No. MC di sistem: ' . $opi->mc->kode;
+                $row['status_text'] = 'No. MC di sistem: ' . $this->mcLabel($opi->mc);
             }
         }
         unset($row);
