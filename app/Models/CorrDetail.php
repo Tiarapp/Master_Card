@@ -60,5 +60,8 @@ class CorrDetail extends Model
         return $this->hasMany(CorrMaterialRequirement::class, 'corr_detail_id');
     }
 
-
+    public function hasilPalet()
+    {
+        return $this->hasMany(HasilCorrPalet::class, 'corr_detail_id');
+    }
 }
