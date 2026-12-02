@@ -852,6 +852,77 @@ class CorrugatedController extends Controller
         }
     }
 
+    public function produksiAktifView()
+    {
+        return view('admin.plan.corr.produksi-aktif');
+    }
+
+    public function startOpi(Request $request, $detailId)
+    {
+        try {
+            $detail = CorrDetail::findOrFail($detailId);
+            
+            if ($detail->status === 'Proses') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'OPI sudah dimulai sebelumnya'
+                ]);
+            }
+
+            $detail->update([
+                'status' => 'Proses',
+                'waktu_mulai' => now(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'OPI berhasil dimulai',
+                'data' => [
+                    'status' => $detail->status,
+                    'waktu_mulai' => $detail->waktu_mulai->format('d/m/Y H:i:s'),
+                ]
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memulai OPI: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function finishOpi(Request $request, $detailId)
+    {
+        try {
+            $detail = CorrDetail::findOrFail($detailId);
+            
+            if ($detail->status === 'Selesai') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'OPI sudah selesai'
+                ]);
+            }
+
+            $detail->update([
+                'status' => 'Selesai',
+                'waktu_selesai' => now(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'OPI berhasil diselesaikan',
+                'data' => [
+                    'status' => $detail->status,
+                    'waktu_selesai' => $detail->waktu_selesai->format('d/m/Y H:i:s'),
+                ]
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menyelesaikan OPI: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
     public function produksiAktif(Request $request)
     {
         $today = $request->input('tanggal', now()->format('Y-m-d'));
@@ -877,7 +948,9 @@ class CorrugatedController extends Controller
                         'opi_no' => optional($detail->opi)->NoOPI,
                         'order' => $detail->order_qty,
                         'paletCount' => $hasilCount,
-                        'status' => $hasilCount === 0 ? 'Belum dimulai' : ($detail->hasilPalet->where('status', 'Selesai')->count() === $hasilCount ? 'Selesai' : 'Proses'),
+                        'detail_status' => $detail->status,
+                        'waktu_mulai' => $detail->waktu_mulai ? $detail->waktu_mulai->format('d/m/Y H:i:s') : null,
+                        'status' => $hasilCount === 0 && $detail->status === 'Pending' ? 'Belum dimulai' : ($detail->hasilPalet->where('status', 'Selesai')->count() === $hasilCount ? 'Selesai' : 'Proses'),
                     ];
                 })->all(),
                 'totalDetail' => $master->details->count(),

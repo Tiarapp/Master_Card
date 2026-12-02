@@ -72,7 +72,7 @@ $(function () {
         const shift = $('#filterShift').val();
 
         $.ajax({
-            url: '{{ route("admin.corrplan.produksi-aktif") }}',
+            url: '{{ route("admin.corrplan.api.produksi-aktif") }}',
             type: 'GET',
             data: { tanggal, shift },
         }).done(function (res) {
@@ -90,19 +90,29 @@ $(function () {
 
             const $list = $('#produksiList').empty();
             res.data.forEach(master => {
-                const detailsHtml = master.details.map(d => `
-                    <tr>
-                        <td>${d.opi_no}</td>
-                        <td>${d.order}</td>
-                        <td><span class="badge badge-${d.status === 'Selesai' ? 'success' : 'warning'}">${d.status}</span></td>
-                        <td>${d.paletCount} palet</td>
-                        <td>
-                            <button type="button" class="btn btn-sm btn-primary btn-input-hasil" data-detail-id="${d.id}">
-                                <i class="fas fa-edit"></i> Input Hasil
-                            </button>
-                        </td>
-                    </tr>
-                `).join('');
+                const detailsHtml = master.details.map(d => {
+                    const waktuMulai = d.waktu_mulai ? d.waktu_mulai : '-';
+                    const btnStart = d.detail_status === 'Pending' 
+                        ? `<button type="button" class="btn btn-sm btn-warning btn-start-opi" data-detail-id="${d.id}"><i class="fas fa-play"></i> Start OPI</button> `
+                        : '';
+                    const btnInputHasil = d.detail_status !== 'Pending'
+                        ? `<button type="button" class="btn btn-sm btn-primary btn-input-hasil" data-detail-id="${d.id}"><i class="fas fa-edit"></i> Input Hasil</button>`
+                        : '';
+                    
+                    return `
+                        <tr>
+                            <td>${d.opi_no}</td>
+                            <td>${d.order}</td>
+                            <td><span class="badge badge-${d.status === 'Selesai' ? 'success' : d.status === 'Proses' ? 'info' : 'secondary'}">${d.status}</span></td>
+                            <td>${d.paletCount} palet</td>
+                            <td>${waktuMulai}</td>
+                            <td>
+                                ${btnStart}
+                                ${btnInputHasil}
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
 
                 const masterCard = `
                     <div class="card mb-3">
@@ -120,7 +130,8 @@ $(function () {
                                         <th>Order Qty</th>
                                         <th>Status</th>
                                         <th>Palet</th>
-                                        <th>Aksi</th>
+                                        <th>Waktu Mulai</th>
+                                        <th style="width: 200px">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -134,6 +145,7 @@ $(function () {
             });
 
             bindInputHasil();
+            bindStartOpi();
         }).fail(function (xhr) {
             alert('Error: ' + ((xhr.responseJSON && xhr.responseJSON.message) || 'Terjadi kesalahan'));
         });
@@ -143,6 +155,34 @@ $(function () {
         $('.btn-input-hasil').off('click').on('click', function () {
             const detailId = $(this).data('detail-id');
             window.location.href = '{{ url("/admin/plan/corr") }}/' + detailId + '/hasil-form';
+        });
+    }
+
+    function bindStartOpi() {
+        $('.btn-start-opi').off('click').on('click', function () {
+            const $btn = $(this);
+            const detailId = $btn.data('detail-id');
+            const csrf = $('meta[name="csrf-token"]').attr('content');
+
+            $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Memulai...');
+
+            $.ajax({
+                url: '{{ url("/admin/plan/corr") }}/' + detailId + '/start-opi',
+                type: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrf },
+            }).done(function (res) {
+                if (res.success) {
+                    alert('OPI berhasil dimulai');
+                    cariProduksi();
+                } else {
+                    alert('Error: ' + res.message);
+                    $btn.prop('disabled', false).html('<i class="fas fa-play"></i> Start OPI');
+                }
+            }).fail(function (xhr) {
+                const json = xhr.responseJSON || {};
+                alert(json.message || 'Terjadi kesalahan');
+                $btn.prop('disabled', false).html('<i class="fas fa-play"></i> Start OPI');
+            });
         });
     }
 

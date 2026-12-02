@@ -42,7 +42,10 @@ class CorrDetail extends Model
         'kebutuhan_kertas5',
         'rm_total',
         'kg_total',
-        'keterangan'
+        'keterangan',
+        'status',
+        'waktu_mulai',
+        'waktu_selesai',
     ];
 
     public function corrMaster()

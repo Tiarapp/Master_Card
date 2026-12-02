@@ -213,11 +213,44 @@ $(function () {
     });
 
     // Load existing hasil
-    @if($detail->hasilPalet)
-        @foreach($detail->hasilPalet as $palet)
-            paletCount = Math.max(paletCount, {{ $palet->nomor_palet }});
-        @endforeach
-    @endif
+    const existingPalets = {!! json_encode($detail->hasilPalet->map(function($p) {
+        return [
+            'nomor' => $p->nomor_palet,
+            'tonase' => $p->tonase,
+            'lebar' => $p->lebar,
+            'tinggi' => $p->tinggi,
+            'status' => $p->status,
+            'keterangan' => $p->keterangan,
+        ];
+    })->values()) !!};
+
+    if (existingPalets.length > 0) {
+        existingPalets.forEach((palet, i) => {
+            const html = `
+                <tr data-index="${i}">
+                    <td><input type="number" class="form-control form-control-sm" name="palets[${i}][nomor]" value="${palet.nomor}" min="1" required></td>
+                    <td><input type="number" class="form-control form-control-sm" name="palets[${i}][tonase]" value="${palet.tonase}" min="0" required></td>
+                    <td><input type="number" class="form-control form-control-sm" name="palets[${i}][lebar]" value="${palet.lebar || ''}"></td>
+                    <td><input type="number" class="form-control form-control-sm" name="palets[${i}][tinggi]" value="${palet.tinggi || ''}"></td>
+                    <td>
+                        <select class="form-control form-control-sm" name="palets[${i}][status]">
+                            <option value="Proses" ${palet.status === 'Proses' ? 'selected' : ''}>Proses</option>
+                            <option value="Selesai" ${palet.status === 'Selesai' ? 'selected' : ''}>Selesai</option>
+                        </select>
+                    </td>
+                    <td><input type="text" class="form-control form-control-sm" name="palets[${i}][keterangan]" value="${palet.keterangan || ''}" maxlength="500"></td>
+                    <td>
+                        <button type="button" class="btn btn-sm btn-danger btn-remove-palet" data-index="${i}">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+            $('#paletBody').append(html);
+            paletCount = Math.max(paletCount, palet.nomor);
+        });
+        bindRemoveButtons();
+    }
 
     renderPalets();
 });
