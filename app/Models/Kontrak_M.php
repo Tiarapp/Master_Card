@@ -56,7 +56,8 @@ class Kontrak_M extends Model
         'harga_expedisi',
         'harga_karet',
         'harga_pisau',
-        'alokasi_status'
+        'alokasi_status',
+        'customer_id',
     ];
 
     // Relasi one to Many
@@ -79,6 +80,11 @@ class Kontrak_M extends Model
     public function opi()
     {
         return $this->belongsToMany(Opi_M::class, 'kontrak_m_id', 'id');
+    }
+
+    public function opis()
+    {
+        return $this->hasMany(Opi_M::class, 'kontrak_m_id', 'id');
     }
 
     public function realisasi()

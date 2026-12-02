@@ -6,6 +6,8 @@ use App\Models\Kontrak_D;
 use App\Models\Opi_M;
 use App\Models\Tracking;
 use App\Exports\PlanKirimExport;
+use App\Models\PlanKirim;
+use App\Models\PlanKirimItem;
 use App\Exports\IntakeMonthlyExport;
 use App\Models\DeliveryTime;
 use Yajra\DataTables\DataTables;
@@ -40,7 +42,7 @@ class OpiController extends Controller
         $dir = $request->input('order.0.dir');
 
         if(empty($request->input('search.value')))
-        {            
+        {
            if (Auth::user()->divisi_id == 5) {
                 $opi = Opi_M::opi()->where('NoOPI', 'NOT LIKE', "%CANCEL%")
                 ->where('status_opi', '=', "Proses")
@@ -49,57 +51,38 @@ class OpiController extends Controller
                 ->limit(50)
                 ->orderBy('NoOPI')
                 ->get();
-                
+
                 $totalFiltered = Opi_M::opi()->count();
            } else {
                 $opi = Opi_M::opi()->offset($start)
                 ->limit(50)
                 ->orderBy('NoOPI')
                 ->get();
-                
+
                 $totalFiltered = Opi_M::opi()->count();
            }
         }
         else {
-            $search = $request->input('search.value'); 
+            $search = $request->input('search.value');
 
-            if (Auth::user()->divisi_id == 5) {
-                $opi =  Opi_M::opi()->where('NoOPI', 'NOT LIKE', "%CANCEL%")
-                            ->where('status_opi', '=', "Proses")
-                            ->where('kontrak_m.customer_name','LIKE',"%{$search}%")
-                            ->orWhere('kontrak_m.poCustomer', 'LIKE',"%{$search}%")
-                            ->orWhere('kontrak_m.kode', 'LIKE',"%{$search}%")
-                            ->orWhere('NoOPI', 'LIKE',"%{$search}%")
-                            ->orWhere('mc.kode', 'LIKE',"%{$search}%")
-                            ->orWhere('mc.namaBarang', 'LIKE',"%{$search}%")
-                            ->offset($start)
-                            ->limit(50)
-                            ->orderBy($order, $dir)
-                            ->get();
+            $searchQuery = Opi_M::opi()
+                ->where('opi_m.NoOPI', 'NOT LIKE', '%CANCEL%')
+                ->whereNotIn('opi_m.status_opi', ['Pending', 'Cancel'])
+                ->where(function ($query) use ($search) {
+                    $query->where('kontrak_m.customer_name', 'LIKE', "%{$search}%")
+                        ->orWhere('kontrak_m.poCustomer', 'LIKE', "%{$search}%")
+                        ->orWhere('kontrak_m.kode', 'LIKE', "%{$search}%")
+                        ->orWhere('opi_m.NoOPI', 'LIKE', "%{$search}%")
+                        ->orWhere('mc.kode', 'LIKE', "%{$search}%")
+                        ->orWhere('mc.namaBarang', 'LIKE', "%{$search}%");
+                });
 
-                $totalFiltered = Opi_M::opi()->where('kontrak_m.customer_name','LIKE',"%{$search}%")
-                             ->orWhere('NoOPI', 'LIKE',"%{$search}%")
-                             ->orWhere('mc.namaBarang', 'LIKE',"%{$search}%")
-                             ->count();
-            } else {
-                $opi =  Opi_M::opi()->where('NoOPI', 'NOT LIKE', "%CANCEL%")
-                            ->where('status_opi', 'NOT LIKE', "closed")
-                            ->where('kontrak_m.customer_name','LIKE',"%{$search}%")
-                            ->orWhere('kontrak_m.kode', 'LIKE',"%{$search}%")
-                            ->orWhere('kontrak_m.poCustomer', 'LIKE',"%{$search}%")
-                            ->orWhere('NoOPI', 'LIKE',"%{$search}%")
-                            ->orWhere('mc.kode', 'LIKE',"%{$search}%")
-                            ->orWhere('mc.namaBarang', 'LIKE',"%{$search}%")
-                            ->offset($start)
-                            ->limit(50)
-                            ->orderBy($order, $dir)
-                            ->get();
-
-                $totalFiltered = Opi_M::opi()->where('kontrak_m.customer_name','LIKE',"%{$search}%")
-                             ->orWhere('NoOPI', 'LIKE',"%{$search}%")
-                             ->orWhere('mc.namaBarang', 'LIKE',"%{$search}%")
-                             ->count();
-            }
+            $totalFiltered = (clone $searchQuery)->count('opi_m.id');
+            $opi = $searchQuery
+                ->offset($start)
+                ->limit(50)
+                ->orderBy($order, $dir)
+                ->get();
         }
 
         // dd($opi);
@@ -118,9 +101,9 @@ class OpiController extends Controller
                 $nestedData['id'] = $opi->id;
                 $nestedData['NoOPI'] = $opi->NoOPI;
 
-                if ($cek_opi == '') { 
+                if ($cek_opi == '') {
                     if (Auth::user()->divisi_id == 3 || Auth::user()->divisi_id == 2) {
-                           
+
                         $nestedData['action'] = "
                         <a href='{$closed}' title='Closed' class='btn btn-outline-warning' type='button'><i class='fa fa-lock' data-toggle='tooltip' data-placement='bottom' title='' id=''></i></a>
                         <a href='{$cancel}' title='Cancel' class='btn btn-outline-danger' type='button'><i class='fa fa-ban' data-toggle='tooltip' data-placement='bottom' title='' id=''></i></a>
@@ -131,22 +114,14 @@ class OpiController extends Controller
                         ";
                     }
                 } else {
-                
+
                     $nestedData['action'] = "<a href='{$show}' title='SHOW' class='btn btn-outline-success' type='button'><i class='fa fa-eye' data-toggle='tooltip' data-placement='bottom' title='Print' id='Print'></i></a>
                     ";
                 }
                 $nestedData['kode'] = $opi->kode;
                 $nestedData['created_at'] = date('j M Y H:i:s',strtotime($opi->created_at));
 
-                if ($opi->dt_perubahan !== '') {
-                    if ($opi->approve_mkt == 1 && $opi->approve_ppic == 1) {
-                        $dt = $opi->dt_perubahan;
-                    } else {
-                        $dt = $opi->tglKirimDt;
-                    }
-                } else {
-                    $dt = $opi->tglKirimDt;
-                }
+                $dt = \App\Models\DeliveryTime::effectiveDate($opi->tglKirimDt, $opi->dt_perubahan, $opi->approve_ppic);
 
                 $nestedData['tglKirimDt'] = $dt;
 
@@ -223,18 +198,18 @@ class OpiController extends Controller
 
             }
         }
-          
+
         $json_data = array(
-                    "draw"            => intval($request->input('draw')),  
-                    "recordsTotal"    => intval($totalData),  
-                    "recordsFiltered" => intval($totalFiltered), 
-                    "data"            => $data   
+                    "draw"            => intval($request->input('draw')),
+                    "recordsTotal"    => intval($totalData),
+                    "recordsFiltered" => intval($totalFiltered),
+                    "data"            => $data
                     );
-        
+
 
         // dd($json_data);
-        echo json_encode($json_data); 
-     
+        echo json_encode($json_data);
+
         // $data = Opi_M::opi()->get();
         // return Datatables::of($data)->make(true);
     }
@@ -244,7 +219,7 @@ class OpiController extends Controller
         $opi = Opi_M::opi()->where('status_opi', '=', 'Pending')->get();
         if ($request->ajax()) {
             return DataTables::of($opi)
-                    ->addColumn('checkbox', function($opi){ 
+                    ->addColumn('checkbox', function($opi){
                         return '<input type="checkbox" class="rowCheckbox" value="'. $opi->id .'">';
                     })
                     ->addColumn('action', function($opi) {
@@ -264,23 +239,23 @@ class OpiController extends Controller
 
         $opi->status_opi = 'Proses';
         $opi->save();
-        
+
         return redirect()->back()->with('success', 'OPI '.$opi->NoOPI.' sudah diapprive!!');
     }
 
     public function single($id)
     {
         $opis = Opi_M::with([
-            'kontrakm', 
-            'kontrakd', 
+            'kontrakm',
+            'kontrakd',
             'mc.substanceproduksi.lineratas',
-            'mc.substanceproduksi.flute1', 
+            'mc.substanceproduksi.flute1',
             'mc.substanceproduksi.linertengah',
             'mc.substanceproduksi.flute2',
             'mc.substanceproduksi.linerbawah',
             'dt'
         ])->findOrFail($id);
-        
+
         return response()->json($opis);
     }
 
@@ -288,19 +263,19 @@ class OpiController extends Controller
     {
         try {
             $page = $request->input('page', 1);
-            $perPage = 20;
+            $perPage = 10;
             $search = $request->input('search', '');
             $plan_corr = $request->input('plan_corr', null);
-            
+
             // Convert string "0" to integer 0
             if ($plan_corr === "0") {
                 $plan_corr = 0;
             }
-            
+
             // Use simple query instead of heavy opi() scope to avoid connection reset
             $query = Opi_M::select([
                     'opi_m.id',
-                    'opi_m.NoOPI', 
+                    'opi_m.NoOPI',
                     'opi_m.jumlahOrder',
                     'opi_m.status_opi',
                     'opi_m.tglKirimDt',
@@ -312,7 +287,7 @@ class OpiController extends Controller
                     'mc.tipeBox',
                     'mc.flute',
                     'mc.panjangSheet',
-                    'mc.lebarSheet', 
+                    'mc.lebarSheet',
                     'mc.outConv',
                     'mc.gramSheetCorrProduksi as gramProd',
                     'mc.revisi'
@@ -322,14 +297,14 @@ class OpiController extends Controller
                 ->leftJoin('mc', 'kontrak_d.mc_id', '=', 'mc.id')
                 ->where('opi_m.NoOPI', 'NOT LIKE', "%CANCEL%")
                 ->where('opi_m.status_opi', '=', "Proses");
-                
+
             // Add plan_corr filter conditionally
             if ($plan_corr !== null) {
                 $query->where('opi_m.plan_corr', '=', $plan_corr);
             } else {
                 $query->whereNull('opi_m.plan_corr');
             }
-        
+
             // Apply search filter if provided
             if (!empty($search)) {
                 $query->where(function($q) use ($search) {
@@ -341,16 +316,16 @@ class OpiController extends Controller
                       ->orWhere('mc.namaBarang', 'LIKE', "%{$search}%");
                 });
             }
-            
+
             // Get total count for pagination
             $totalRecords = $query->count();
-            
+
             // Get paginated data
             $opis = $query->offset(($page - 1) * $perPage)
                          ->limit($perPage)
                          ->orderBy('opi_m.id', 'desc')
                          ->get();
-            
+
             // Format data for response
             $data = [];
             foreach ($opis as $opi) {
@@ -368,17 +343,17 @@ class OpiController extends Controller
                 $nestedData['gram'] = $opi->gramProd;
                 $nestedData['status_opi'] = $opi->status_opi;
                 $nestedData['tglKirimDt'] = $opi->tglKirimDt;
-                
+
                 // Handle MC code with revision
                 if ($opi->revisi == '' || $opi->revisi == "R0") {
                     $nestedData['kode'] = $opi->mcKode ?? 'N/A';
                 } else {
                     $nestedData['kode'] = ($opi->mcKode ?? 'N/A') . '-' . $opi->revisi;
                 }
-                
+
                 $data[] = $nestedData;
             }
-            
+
             return response()->json([
                 'success' => true,
                 'data' => $data,
@@ -391,10 +366,10 @@ class OpiController extends Controller
                     'to' => min($page * $perPage, $totalRecords)
                 ]
             ]);
-            
+
         } catch (\Exception $e) {
             Log::error('Error in OPI jsonPaginated: ' . $e->getMessage());
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan saat memuat data OPI: ' . $e->getMessage(),
@@ -410,7 +385,7 @@ class OpiController extends Controller
             ], 500);
         }
     }
-    
+
     public function index(Request $request)
     {
         $data = Opi_M::opi()->limit(100)->get();
@@ -420,23 +395,59 @@ class OpiController extends Controller
     public function index_new(Request $request)
     {
         $productions = new Opi_M();
-        $productions = $productions->with('mc', 'dt', 'kontrakm', 'kontrakd')
-            ->where('status_opi', 'Proses')
+        $status = 'Proses';
+        $productions = $productions->with([
+            'dt',
+            'kontrakm',
+            'kontrakd.mc',
+            'mc.colorcombine',
+            'mc.box',
+            'mc.substanceproduksi.lineratas',
+            'mc.substanceproduksi.flute1',
+            'mc.substanceproduksi.linertengah',
+            'mc.substanceproduksi.flute2',
+            'mc.substanceproduksi.linerbawah',
+            'mc.substancekontrak.lineratas',
+            'mc.substancekontrak.flute1',
+            'mc.substancekontrak.linertengah',
+            'mc.substancekontrak.flute2',
+            'mc.substancekontrak.linerbawah',
+        ])
+            ->whereNotIn('status_opi', ['Cancel', 'Pending'])
             // ->where('NoOPI', 'NOT LIKE', '%CANCEL%')
             ->orderBy('updated_at', 'desc')
             ->orderBy('NoOPI', 'desc');
 
         if($request->search) {
-            $productions->whereHas('kontrakm', function($query) use ($request) {
-                $query->where('customer_name', 'LIKE', '%' . $request->search . '%')
-                      ->orWhere('poCustomer', 'LIKE', '%' . $request->search . '%')
-                      ->orWhere('kode', 'LIKE', '%' . $request->search . '%');
-            })
-            ->orWhere('NoOPI', 'LIKE', '%' . $request->search . '%')
-            ->orWhereHas('mc', function($query) use ($request) {
-                $query->where('kode', 'LIKE', '%' . $request->search . '%')
-                      ->orWhere('namaBarang', 'LIKE', '%' . $request->search . '%');
+            $search = $request->search;
+
+            $productions->where(function ($builder) use ($search) {
+                $builder->whereHas('kontrakm', function($query) use ($search) {
+                    $query->where('customer_name', 'LIKE', '%' . $search . '%')
+                          ->orWhere('poCustomer', 'LIKE', '%' . $search . '%')
+                          ->orWhere('kode', 'LIKE', '%' . $search . '%');
+                })
+                ->orWhere('NoOPI', 'LIKE', '%' . $search . '%')
+                ->orWhereHas('mc', function($query) use ($search) {
+                    $query->where('kode', 'LIKE', '%' . $search . '%')
+                          ->orWhere('namaBarang', 'LIKE', '%' . $search . '%');
+                });
             });
+        }
+
+        if ($request->filled('warna')) {
+            $warna = $request->warna;
+            $productions->whereHas('mc.colorcombine', function ($query) use ($warna) {
+                $query->where('nama', 'LIKE', '%' . $warna . '%');
+            });
+        }
+
+        if ($request->filled('date_start')) {
+            $productions->whereDate('updated_at', '>=', $request->date_start);
+        }
+
+        if ($request->filled('date_end')) {
+            $productions->whereDate('updated_at', '<=', $request->date_end);
         }
 
         $productions = $productions->paginate(50);
@@ -483,7 +494,7 @@ class OpiController extends Controller
      */
     public function store(Request $request)
     {
-        
+
     }
 
     /**
@@ -496,17 +507,21 @@ class OpiController extends Controller
     {
         $opi = Opi_M::find($id);
         $kontrakd = Kontrak_D::find($opi->kontrak_d_id);
-                
+        $old_status_opi = $opi->status_opi;
+
         Tracking::create([
-            'user' => Auth::user()->name,
-            'event' => "Cancel Kontrak". $opi->NoOPI
+            'user'   => Auth::user()->name,
+            'tipe'   => 'OPI',
+            'event'  => "Cancel OPI ".$opi->NoOPI,
+            'before' => 'Status: '.$old_status_opi,
+            'after'  => 'Status: Cancel',
         ]);
 
         $opi->nama = $opi->nama."(CANCEL)";
         $opi->NoOPI = $opi->NoOPI."(CANCEL)";
         $opi->lastUpdatedBy = Auth::user()->name;
         $opi->status_opi = "Cancel";
-        
+
         $kontrakd->pcsSisaKontrak = $kontrakd->pcsSisaKontrak + $opi->jumlahOrder ;
 
         $opi->jumlahOrder = 0;
@@ -522,19 +537,18 @@ class OpiController extends Controller
         $opi = Opi_M::find($id);
         $kontrakd = Kontrak_D::find($opi->kontrak_d_id);
 
-        // dd($opi);
-
         $opi->status_opi = "closed";
         $opi->lastUpdatedBy = Auth::user()->name;
+        $opi->timestamps = false;
 
-        $opi->jumlahOrder = 0;
+        // $opi->jumlahOrder = 0;
 
         $opi->save();
         // $kontrakd->save();
 
-        return redirect('admin/opi');
+        return redirect()->back()->with('success', 'OPI '.$opi->NoOPI.' sudah di closed!!');
 
-        
+
     }
 
     /**
@@ -547,7 +561,7 @@ class OpiController extends Controller
     {
         try {
             $opi = Opi_M::with(['kontrakm', 'kontrakd', 'mc', 'dt'])->findOrFail($id);
-            
+
             return response()->json([
                 'success' => true,
                 'data' => [
@@ -591,7 +605,13 @@ class OpiController extends Controller
             ]);
 
             $opi = Opi_M::findOrFail($id);
-            
+            $old_jumlah_opi = $opi->jumlahOrder;
+            $before_opi = json_encode([
+                'jumlahOrder' => $opi->jumlahOrder,
+                'tglKirimDt'  => $opi->tglKirimDt,
+                'keterangan'  => $opi->dt ? $opi->dt->keterangan : null,
+            ]);
+
             // Update OPI data
             $opi->jumlahOrder = $request->jumlahOrder;
             $opi->tglKirimDt = $request->tglKirimDt;
@@ -609,8 +629,11 @@ class OpiController extends Controller
 
             // Track the change
             Tracking::create([
-                'user' => Auth::user()->name,
-                'event' => "Update OPI " . $opi->NoOPI
+                'user'   => Auth::user()->name,
+                'tipe'   => 'OPI',
+                'event'  => "Update OPI ".$opi->NoOPI,
+                'before' => 'Qty: '.$old_jumlah_opi.' pcs',
+                'after'  => 'Qty: '.$request->jumlahOrder.' pcs',
             ]);
 
             return redirect()->back()->with('success', 'Data OPI ' . $opi->NoOPI . ' berhasil diupdate!');
@@ -638,7 +661,7 @@ class OpiController extends Controller
         ->leftJoin('substance', 'mc.substanceProduksi_id', 'substance.id')
         ->leftJoin('color_combine', 'mc.colorCombine_id', 'color_combine.id')
         ->where('opi_m.id', '=', $id)
-        ->select('kontrak_m.kode', 'kontrak_m.tglKontrak', 'kontrak_m.customer_name as Cust', 'kontrak_m.poCustomer', 'kontrak_m.alamatKirim', 'kontrak_d.pctToleransiKurangKontrak', 'kontrak_d.pctToleransiLebihKontrak', 'kontrak_m.tipeOrder', 'kontrak_m.keterangan as ketkontrak', 'opi_m.noOPI', 'opi_m.jumlahOrder', 'opi_m.keterangan', 'mc.namaBarang', 'opi_m.nama', 'mc.revisi', 'mc.kodeBarang', 'box.panjangDalamBox as panjang', 'box.lebarDalamBox as lebar', 'box.tinggiDalamBox as tinggi', 'substance.kode as subsKode', 'mc.flute', 'color_combine.nama as namacc', 'mc.gramSheetBoxKontrak as gram', 'mc.koli', 'mc.joint', 'mc.tipeBox', 'mc.kode as mcKode', 'dt.pcsDt', 'dt.tglKirimDt', 'mc.outConv', 'mc.id as mcid', 'mc.lebarSheet', 'mc.panjangSheet')
+        ->select('kontrak_m.kode', 'kontrak_m.tglKontrak', 'kontrak_m.customer_name as Cust', 'kontrak_m.poCustomer', 'kontrak_m.alamatKirim', 'kontrak_d.pctToleransiKurangKontrak', 'kontrak_d.pctToleransiLebihKontrak', 'kontrak_m.tipeOrder', 'kontrak_m.keterangan as ketkontrak', 'opi_m.noOPI', 'opi_m.jumlahOrder', 'opi_m.keterangan', 'mc.namaBarang', 'opi_m.nama', 'mc.revisi', 'mc.kodeBarang', 'box.panjangDalamBox as panjang', 'box.lebarDalamBox as lebar', 'box.tinggiDalamBox as tinggi', 'substance.kode as subsKode', 'mc.flute', 'color_combine.nama as namacc', 'mc.gramSheetBoxKontrak as gram', 'mc.koli', 'mc.joint', 'mc.tipeBox', 'mc.kode as mcKode', 'dt.pcsDt', 'dt.tglKirimDt', 'mc.outConv', 'mc.id as mcid', 'mc.lebarSheet', 'mc.panjangSheet', 'mc.fsc')
         ->first();
 
         // dd($opi2);
@@ -646,94 +669,197 @@ class OpiController extends Controller
         return view('admin.opi.pdf', compact('opi2'));
     }
 
+    /**
+     * Query dasar plan kirim: hanya kolom relasi yang dipakai agar hemat memori
+     * (mis. mc.gambar tidak ikut dimuat).
+     */
+    private function planKirimQuery()
+    {
+        return Opi_M::with([
+            'mc:id,kodeBarang,namaBarang,gramSheetBoxKontrak2,flute,tipeBox,panjangSheet,lebarSheet,joint',
+            'kontrakm:id,kode,customer_name,poCustomer,tglKontrak,alamatKirim,keterangan',
+            'dt:id,keterangan,tglKirimDt,dt_perubahan,approve_ppic',
+        ])->whereRaw('LOWER(TRIM(status_opi)) = ?', ['proses']);
+    }
+
     public function plan_kirim(Request $request)
     {
-        // Jika tidak ada parameter tanggal, hanya tampilkan form
-        if (!$request->has('start') || !$request->has('end')) {
-            return view('admin.opi.plan_kirim', [
-                'data' => collect(), // Empty collection
-                'start_date' => null,
-                'end_date' => null
-            ]);
-        }
+        return view('admin.opi.plan_kirim');
+    }
 
-        // Validasi input tanggal
+    /**
+     * Pencarian OPI Proses untuk draft plan kirim (dimuat bertahap agar ringan).
+     */
+    public function plan_kirim_search(Request $request)
+    {
         $request->validate([
-            'start' => 'required|date',
-            'end' => 'required|date|after_or_equal:start'
+            'q' => 'nullable|string|max:100',
+            'start' => 'nullable|date',
+            'end' => 'nullable|date',
+            'page' => 'nullable|integer|min:1',
         ]);
 
-        // Alternatif 1: Menggunakan subquery untuk ORDER BY
-        $data = Opi_M::with([
-                'mc', 
-                'kontrakm', 
-                'kontrakd', 
-                'dt'
-            ])
-            ->whereBetween('tglKirimDt', [$request->start, $request->end])
-            ->where('status_opi', 'Proses')
-            ->orderByRaw('(SELECT kodeBarang FROM mc 
-                          JOIN kontrak_d ON mc.id = kontrak_d.mc_id 
-                          WHERE kontrak_d.id = opi_m.kontrak_d_id) ASC')
+        $perPage = 50;
+        $page = (int) $request->input('page', 1);
+
+        $query = $this->planKirimQuery();
+
+        if ($request->filled('start')) {
+            $query->where('tglKirimDt', '>=', $request->start);
+        }
+
+        if ($request->filled('end')) {
+            $query->where('tglKirimDt', '<=', $request->end);
+        }
+
+        if ($request->filled('q')) {
+            $search = $request->q;
+            $query->where(function ($builder) use ($search) {
+                $builder->where('NoOPI', 'LIKE', '%' . $search . '%')
+                    ->orWhereHas('kontrakm', function ($q) use ($search) {
+                        $q->where('customer_name', 'LIKE', '%' . $search . '%')
+                            ->orWhere('poCustomer', 'LIKE', '%' . $search . '%')
+                            ->orWhere('kode', 'LIKE', '%' . $search . '%');
+                    })
+                    ->orWhereHas('mc', function ($q) use ($search) {
+                        $q->where('kodeBarang', 'LIKE', '%' . $search . '%')
+                            ->orWhere('namaBarang', 'LIKE', '%' . $search . '%');
+                    });
+            });
+        }
+
+        $items = $query->orderBy('tglKirimDt', 'asc')
+            ->orderBy('NoOPI', 'asc')
+            ->skip(($page - 1) * $perPage)
+            ->take($perPage + 1)
             ->get();
 
-        // Ambil data stock dari Firebird database
-        DB::connection('firebird2')->beginTransaction(); // Enable query log for debugging
-            $stock = DB::connection('firebird2')->table('TPersediaan')
-                ->select('KodeBrg', 'SaldoAkhirCrt as stock_quantity')
-                ->where('Periode', '=', date('m/Y')) // Current month/year
-                ->get();
+        $hasMore = $items->count() > $perPage;
+        $items = $items->take($perPage);
 
+        return response()->json([
+            'html' => view('admin.opi._plan_kirim_rows', ['data' => $items])->render(),
+            'has_more' => $hasMore,
+            'next_page' => $page + 1,
+        ]);
+    }
 
-        // Clean up data: trim spaces dan convert ke numeric
-        $stock = $stock->map(function($item) {
-            return (object) [
-                'KodeBrg' => trim($item->KodeBrg), // Hapus spasi trailing
-                'quantity' => floatval($item->stock_quantity) // Convert to numeric
+    public function plan_kirim_draft_list()
+    {
+        $drafts = PlanKirim::withCount('items')
+            ->orderBy('updated_at', 'desc')
+            ->get()
+            ->map(function ($draft) {
+                return [
+                    'id' => $draft->id,
+                    'nama' => $draft->nama,
+                    'jumlah' => $draft->items_count,
+                    'updated_at' => $draft->updated_at ? $draft->updated_at->format('d M Y H:i') : '',
+                ];
+            });
+
+        return response()->json(['drafts' => $drafts]);
+    }
+
+    public function plan_kirim_draft_show($id)
+    {
+        $draft = PlanKirim::with('items')->findOrFail($id);
+        $ids = $draft->items->pluck('opi_id')->all();
+
+        // Hanya OPI yang masih berstatus Proses yang dimuat kembali
+        $items = $this->planKirimQuery()
+            ->whereIn('id', $ids)
+            ->get()
+            ->sortBy(function ($item) use ($ids) {
+                return array_search($item->id, $ids);
+            })
+            ->values();
+
+        return response()->json([
+            'id' => $draft->id,
+            'nama' => $draft->nama,
+            'tgl_plan' => $draft->tgl_plan ? $draft->tgl_plan->format('Y-m-d') : null,
+            'catatan' => $draft->catatan,
+            'skipped' => count($ids) - $items->count(),
+            'html' => view('admin.opi._plan_kirim_rows', ['data' => $items])->render(),
+        ]);
+    }
+
+    public function plan_kirim_draft_store(Request $request)
+    {
+        $request->validate([
+            'id' => 'nullable|integer|exists:plan_kirim,id',
+            'nama' => 'required|string|max:150',
+            'tgl_plan' => 'nullable|date',
+            'catatan' => 'nullable|string|max:1000',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids = array_values(array_unique($request->ids));
+
+        $draft = DB::transaction(function () use ($request, $ids) {
+            $payload = [
+                'nama' => $request->nama,
+                'tgl_plan' => $request->tgl_plan,
+                'catatan' => $request->catatan,
+                'updated_by' => Auth::id(),
             ];
-        });
 
-
-        // Convert stock data ke collection dengan KodeBrg sebagai key untuk mapping yang lebih efisien
-        $stockMap = $stock->pluck('quantity', 'KodeBrg');
-        
-        // Debug: Lihat hasil clean data
-        // dd('Cleaned stock:', $stock->take(3), 'Stock map:', $stockMap->take(3));
-
-        // Map quantity dari stock ke data OPI berdasarkan kodeBarang
-        $data = $data->map(function ($item) use ($stockMap) {
-            // Ambil kode barang dari relasi mc
-            $kodeBarang = $item->mc->kodeBarang ?? null;
-            
-            // Cari quantity di stock berdasarkan kode barang
-            $quantity = $stockMap->get($kodeBarang, 0); // Default 0 jika tidak ditemukan
-            
-            // Tambahkan property stock_quantity ke item
-            $item->stock_quantity = $quantity;
-            
-            // Hitung stock status (aman, kurang, habis)
-            $needed = $item->jumlahOrder ?? 0;
-            if ($quantity >= $needed) {
-                $item->stock_status = 'aman';
-                $item->stock_indicator = 'success';
-            } elseif ($quantity > 0 && $quantity < $needed) {
-                $item->stock_status = 'kurang';
-                $item->stock_indicator = 'warning';
+            if ($request->filled('id')) {
+                $draft = PlanKirim::findOrFail($request->id);
+                $draft->update($payload);
+                $draft->items()->delete();
             } else {
-                $item->stock_status = 'habis';
-                $item->stock_indicator = 'danger';
+                $draft = PlanKirim::create($payload + ['created_by' => Auth::id()]);
             }
-            
-            // Hitung selisih stock vs kebutuhan
-            $item->stock_difference = $quantity - $needed;
-            
-            return $item;
+
+            foreach ($ids as $index => $opiId) {
+                PlanKirimItem::create([
+                    'plan_kirim_id' => $draft->id,
+                    'opi_id' => $opiId,
+                    'urutan' => $index + 1,
+                ]);
+            }
+
+            return $draft;
         });
 
-        $start_date = date('d M Y', strtotime($request->start));
-        $end_date = date('d M Y', strtotime($request->end));
+        return response()->json([
+            'success' => true,
+            'id' => $draft->id,
+            'nama' => $draft->nama,
+            'jumlah' => count($ids),
+        ]);
+    }
 
-        return view('admin.opi.plan_kirim', compact('data', 'start_date', 'end_date', 'stockMap'));
+    public function plan_kirim_draft_destroy($id)
+    {
+        PlanKirim::findOrFail($id)->delete();
+
+        return response()->json(['success' => true]);
+    }
+
+    public function plan_kirim_export_selected(Request $request)
+    {
+        $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids = array_values(array_unique($request->ids));
+
+        $data = $this->planKirimQuery()
+            ->whereIn('id', $ids)
+            ->get()
+            ->sortBy(function ($item) use ($ids) {
+                return array_search($item->id, $ids);
+            })
+            ->values();
+
+        $filename = 'Plan_Kirim_OPI_Draft_' . date('d-M-Y_His') . '.xlsx';
+
+        return Excel::download(new PlanKirimExport($data, date('d-M-Y'), null), $filename);
     }
 
     public function plan_kirim_export(Request $request)
@@ -741,71 +867,21 @@ class OpiController extends Controller
         // Validasi input tanggal
         $request->validate([
             'start' => 'required|date',
-            'end' => 'required|date|after_or_equal:start'
         ]);
 
-        // Ambil data OPI sesuai periode (sama seperti plan_kirim method)
-        $data = Opi_M::with([
-                'mc', 
-                'kontrakm', 
-                'kontrakd', 
-                'dt'
-            ])
-            ->whereBetween('tglKirimDt', [$request->start, $request->end])
-            ->where('status_opi', 'Proses')
-            ->orderByRaw('(SELECT kodeBarang FROM mc 
-                          JOIN kontrak_d ON mc.id = kontrak_d.mc_id 
-                          WHERE kontrak_d.id = opi_m.kontrak_d_id) ASC')
+        // Ambil data OPI sesuai filter (sama seperti plan_kirim method)
+        $data = $this->planKirimQuery()
+            ->where('tglKirimDt', '>=', $request->start)
+            ->orderBy('tglKirimDt', 'asc')
+            ->orderBy('NoOPI', 'asc')
             ->get();
-
-        // Ambil data stock dari Firebird database
-        DB::connection('firebird2')->beginTransaction(); // Enable query log for debugging
-        $stock = DB::connection('firebird2')->table('TPersediaan')
-            ->select('KodeBrg', 'SaldoAkhirCrt as stock_quantity')
-            ->where('Periode', '=', date('m/Y'))
-            ->get();
-
-        // Clean up data dan mapping stock
-        $stock = $stock->map(function($item) {
-            return (object) [
-                'KodeBrg' => trim($item->KodeBrg),
-                'quantity' => floatval($item->stock_quantity)
-            ];
-        });
-
-        $stockMap = $stock->pluck('quantity', 'KodeBrg');
-        
-        // Map quantity dari stock ke data OPI
-        $data = $data->map(function ($item) use ($stockMap) {
-            $kodeBarang = $item->mc->kodeBarang ?? null;
-            $quantity = $stockMap->get($kodeBarang, 0);
-            
-            $item->stock_quantity = $quantity;
-            
-            $needed = $item->jumlahOrder ?? 0;
-            if ($quantity >= $needed) {
-                $item->stock_status = 'aman';
-                $item->stock_indicator = 'success';
-            } elseif ($quantity > 0 && $quantity < $needed) {
-                $item->stock_status = 'kurang';
-                $item->stock_indicator = 'warning';
-            } else {
-                $item->stock_status = 'habis';
-                $item->stock_indicator = 'danger';
-            }
-            
-            $item->stock_difference = $quantity - $needed;
-            
-            return $item;
-        });
 
         // Format tanggal untuk filename dan display
         $start_date = date('d-M-Y', strtotime($request->start));
-        $end_date = date('d-M-Y', strtotime($request->end));
-        $filename = "Plan_Kirim_OPI_{$start_date}_to_{$end_date}.xlsx";
+        $filename = "Plan_Kirim_OPI_dari_{$start_date}.xlsx";
 
         // Export to Excel
-        return Excel::download(new PlanKirimExport($data, $start_date, $end_date), $filename);
+        return Excel::download(new PlanKirimExport($data, $start_date, null), $filename);
     }
 
     /**

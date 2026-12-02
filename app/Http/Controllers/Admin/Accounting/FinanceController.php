@@ -8,6 +8,7 @@ use App\Exports\VendorTTExport;
 use App\Models\Accounting\Piutang;
 use App\Models\Accounting\VendorTTDet;
 use App\Models\DeliveryTime;
+use App\Models\Kontrak_M;
 use App\Models\Number_Sequence;
 use App\Models\Opi_M;
 use App\Models\PurchaseOrder;
@@ -53,24 +54,24 @@ class FinanceController extends Controller
     {
         DB::connection('firebird2')->beginTransaction();
 
-        
+
         if ($request->periode !== '') {
             $faktur = DB::connection('firebird2')->table('TFakturConv')
             ->leftJoin('TSuratJalan as a', 'a.NomerSJ', '=', 'TFakturConv.NomerSJ')
             ->where('TFakturConv.Periode', 'LIKE', $request->periode.'%')
             ->select('NoFaktur', 'TFakturConv.NoFakturPajak', 'NoKwitansi', 'TFakturConv.NomerSJ', 'a.TglSJ', 'a.NamaCust', 'TotalTagihan')
             ->get();
-            
+
             return DataTables::of($faktur)
                 ->addColumn('action', function($faktur) {
                     return "<button><a href='../finance/faktur/print/" .trim($faktur->NomerSJ). "' title='SHOW' ><span class='glyphicon glyphicon-list'>Print</span></a></button>";
                 })
-                ->addColumn('total', function($faktur){ 
+                ->addColumn('total', function($faktur){
                     return number_format(round($faktur->TotalTagihan, 2), 2, ',', '.');
                 })
                 ->make(true);
         }
-        
+
     }
 
     public function terbilang($angka)
@@ -78,7 +79,7 @@ class FinanceController extends Controller
         $angka = abs($angka);
             $huruf = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
             $temp = "";
-        
+
             if ($angka < 12) {
                 $temp = " " . $huruf[$angka];
             } elseif ($angka < 20) {
@@ -100,7 +101,7 @@ class FinanceController extends Controller
             } elseif ($angka < 1000000000000000) {
                 $temp = terbilang($angka / 1000000000000) . " triliun" . terbilang($angka % 1000000000000);
             }
-        
+
             return trim($temp);
     }
 
@@ -120,13 +121,13 @@ class FinanceController extends Controller
                 ->where('Kode', 'LIKE', '%'.trim($faktur->KodeCust).'%')
                 ->select('KotaKantor', 'AlamatKantor')
                 ->first();
-            
+
             function terbilang($angka)
             {
                 $angka = abs($angka);
                 $huruf = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
                 $temp = "";
-            
+
                 if ($angka < 12) {
                     $temp = " " . $huruf[$angka];
                 } elseif ($angka < 20) {
@@ -148,7 +149,7 @@ class FinanceController extends Controller
                 } elseif ($angka < 1000000000000000) {
                     $temp = terbilang($angka / 1000000000000) . " triliun " . terbilang($angka % 1000000000000);
                 }
-            
+
                 return trim($temp);
             }
 
@@ -168,7 +169,7 @@ class FinanceController extends Controller
             $top->modify('+'.$faktur->WaktuBayar.' days');
 
             // dd($faktur, $cust, $top, $angka);
-        
+
 
         return view('admin.acc.print_faktur', compact('terbilang', 'faktur', 'cust', 'top'));
     }
@@ -185,9 +186,9 @@ class FinanceController extends Controller
     {
         // STEP 1: Get piutang data from SQL Server
         $piutang = Piutang::select(
-            'KodeCust', 
-            'NamaCust', 
-            DB::raw("SUM(CASE WHEN Note = 'RETUR' THEN TotalRp * -1 ELSE TotalRp END) as total_piutang"), 
+            'KodeCust',
+            'NamaCust',
+            DB::raw("SUM(CASE WHEN Note = 'RETUR' THEN TotalRp * -1 ELSE TotalRp END) as total_piutang"),
             DB::raw('SUM(TotalTerima) as total_terima')
         )
         ->whereIn('Note', ['JUAL', 'RETUR'])
@@ -204,20 +205,20 @@ class FinanceController extends Controller
         // STEP 3: Manual join - merge data based on KodeCust = Kode
         $piutangWithCustomer = $piutang->map(function($item) use ($customers) {
             $kodeCust = trim($item->KodeCust); // Clean whitespace
-            
+
             // Find matching customer by Kode
             $customer = $customers->get($kodeCust);
-            
+
             // Add customer data to piutang item
             $item->customer_alamat = $customer->AlamatKantor ?? 'N/A';
             $item->customer_kota = $customer->KotaKantor ?? 'N/A';
             $item->customer_plafond = $customer->Plafond ?? 0;
             $item->customer_waktu_bayar = $customer->WAKTUBAYAR ?? 0;
             $item->customer_found = $customer !== null;
-            
+
             // Calculate sisa piutang
             $item->sisa_piutang = $item->total_piutang - $item->total_terima;
-            
+
             return $item;
         });
 
@@ -233,7 +234,7 @@ class FinanceController extends Controller
     private function getCustomerByKode($kodeCust)
     {
         static $customerCache = null;
-        
+
         // Cache customers untuk menghindari query berulang
         if ($customerCache === null) {
             $customerCache = DB::connection('firebird')->table('TCustomer')
@@ -243,7 +244,7 @@ class FinanceController extends Controller
                     return trim($item->Kode); // Normalize whitespace
                 });
         }
-        
+
         return $customerCache->get(trim($kodeCust));
     }
 
@@ -255,13 +256,13 @@ class FinanceController extends Controller
         // Get piutang data from SQL Server
         $piutang = Piutang::select(
             'NoBukti',
-            'NoRef', 
+            'NoRef',
             'Tanggal',
             'TotalRp',
             'TotalTerima',
             'TglJT',
             'Note',
-            DB::raw("CASE 
+            DB::raw("CASE
                 WHEN Note = 'RETUR' THEN (TotalRp + TotalTerima)
                 ELSE (TotalRp - TotalTerima)
                 END as sisa_piutang"),
@@ -273,9 +274,76 @@ class FinanceController extends Controller
         ->orderBy('Tanggal', 'Asc')
         ->get();
 
+        DB::connection('firebird2')->beginTransaction();
+        // Get Surat Jalan data from Firebird to include in the view if needed
+        $suratJalan = DB::connection('firebird2')->table('TSuratJalan')
+            ->leftjoin('TFakturConv', 'TSuratJalan.NomerSJ', '=', 'TFakturConv.NomerSJ')
+            ->select('TSuratJalan.NomerSJ as nomer_sj', 'TSuratJalan.KodeCust', 'TSuratJalan.TglSJ', 'TSuratJalan.TotalAkhir')
+            ->where('TSuratJalan.KodeCust', $cust)
+            ->whereNull('TFakturConv.NomerSJ')
+            ->whereBetween('TSuratJalan.TglSJ', ['2025-05-31', now()->format('Y-m-d')]) // Adjust the start date as needed
+            ->orderBy('TSuratJalan.TglSJ', 'Asc')
+            ->get();
+
+
         // Get customer data from Firebird using helper method
         $customer = $this->getCustomerByKode($cust);
-        
+        $customerName = $customer->Nama ?? $cust;
+
+        $rows = $piutang->map(fn ($p) => (object) [
+            'jenis' => 'Piutang',
+            'tanggal' => $p->Tanggal,
+            'no_ref' => $p->NoRef,
+            'nomor' => $p->NoBukti,
+            'jatuh_tempo' => $p->TglJT,
+            'nilai' => $p->TotalRp,
+            'terima' => $p->TotalTerima,
+            'sisa_piutang' => $p->sisa_piutang,
+            'selisih_hari' => $p->selisih_hari,
+        ])->concat(
+            $suratJalan->map(fn ($sj) => (object) [
+                'jenis' => 'Surat Jalan',
+                'tanggal' => $sj->TglSJ,
+                'no_ref' => '-',
+                'nomor' => $sj->nomer_sj,
+                'jatuh_tempo' => \Carbon\Carbon::parse($sj->TglSJ)->addDays($customer->WAKTUBAYAR ?? 0),
+                'nilai' => $sj->TotalAkhir,
+                'terima' => null,
+                'sisa_piutang' => $sj->TotalAkhir,
+                'selisih_hari' => (int) \Carbon\Carbon::parse($sj->TglSJ)
+                                ->addDays($customer->WAKTUBAYAR ?? 0)
+                                ->startOfDay()
+                                ->diffInDays(now()->startOfDay(), false),
+            ])
+        )->sortBy('tanggal')->values();
+
+        // dd($rows);
+
+
+        $opiDetails = Opi_M::query()
+            ->join('kontrak_d', 'opi_m.kontrak_d_id', '=', 'kontrak_d.id')
+            ->join('kontrak_m', 'opi_m.kontrak_m_id', '=', 'kontrak_m.id')
+            ->leftJoin('mc', 'opi_m.mc_id', '=', 'mc.id')
+            ->where('kontrak_m.customer_name', 'LIKE', '%' . $customerName . '%')
+            ->where('opi_m.status_opi', 'Proses')
+            ->select(
+                'opi_m.NoOPI',
+                'kontrak_m.kode as kode_kontrak',
+                'mc.namaBarang',
+                'opi_m.jumlahOrder',
+                'opi_m.pcsDt',
+                'kontrak_d.harga_pcs'
+            )
+            ->orderBy('opi_m.NoOPI')
+            ->get()
+            ->map(function ($row) {
+                $row->sisa_pcs = ($row->jumlahOrder ?? 0) - ($row->pcsDt ?? 0);
+                $row->total_idr = $row->sisa_pcs * ($row->harga_pcs ?? 0);
+                return $row;
+            });
+
+        $idr_opi = $opiDetails->sum('total_idr');
+
         if (!$customer) {
             // Fallback jika customer tidak ditemukan
             $customer = (object) [
@@ -284,22 +352,33 @@ class FinanceController extends Controller
                 'AlamatKantor' => 'N/A',
                 'KotaKantor' => 'N/A',
                 'Plafond' => 0,
-                'WAKTUBAYAR' => 0
+                'WAKTUBAYAR' => 0,
+                'TotalIdrOpi' => $idr_opi ?? 0
             ];
         }
 
         // dd($customer);
 
         // Calculate additional metrics
-        $totalPiutang = $piutang->sum('sisa_piutang');
-        $sisaLimit = $customer->Plafond - $totalPiutang;
-        $piutangOverdue = $piutang->where('selisih_hari', '>', 0);
-        
-        
+        // $totalPiutang = $piutang->sum('sisa_piutang');
+        // $sisaLimit = $customer->Plafond - $totalPiutang;
+        // $piutangOverdue = $piutang->where('selisih_hari', '>', 0);
+
+
         // dd($piutang, $customer, $totalPiutang, $sisaLimit, $piutangOverdue);
 
-        return view('admin.acc.piutang_cust', compact('customer', 'piutang', 'totalPiutang', 'sisaLimit', 'piutangOverdue'));
-    }
+        return view('admin.acc.piutang_cust', compact(
+            'customer',
+            'piutang',
+            'suratJalan',
+            'rows',
+            // 'totalPiutang',
+            // 'sisaLimit',
+            // 'piutangOverdue',
+            'idr_opi',
+            'opiDetails'
+            ));
+        }
 
     /**
      * Advanced method: Cross-database join menggunakan Raw SQL (jika memungkinkan)
@@ -310,7 +389,7 @@ class FinanceController extends Controller
         try {
             // Attempt cross-database query (hanya jika konfigurasi mendukung)
             $piutangWithCustomer = DB::select("
-                SELECT 
+                SELECT
                     p.KodeCust,
                     p.NamaCust,
                     SUM(CASE WHEN p.Note = 'RETUR' THEN p.TotalRp * -1 ELSE p.TotalRp END) as total_piutang,
@@ -320,16 +399,16 @@ class FinanceController extends Controller
                     c.Plafond,
                     c.WAKTUBAYAR
                 FROM Piutang p
-                LEFT JOIN OPENQUERY(FIREBIRD_LINKED_SERVER, 
+                LEFT JOIN OPENQUERY(FIREBIRD_LINKED_SERVER,
                     'SELECT Kode, Nama, AlamatKantor, KotaKantor, Plafond, WAKTUBAYAR FROM TCustomer'
                 ) c ON TRIM(p.KodeCust) = TRIM(c.Kode)
                 WHERE p.Note IN ('JUAL', 'RETUR')
                 GROUP BY p.KodeCust, p.NamaCust, c.AlamatKantor, c.KotaKantor, c.Plafond, c.WAKTUBAYAR
                 ORDER BY p.KodeCust ASC
             ");
-            
+
             return view('admin.acc.piutang_advanced', compact('piutangWithCustomer'));
-            
+
         } catch (\Exception $e) {
             // Fallback to manual join method
             return $this->get_piutang();
@@ -347,7 +426,7 @@ class FinanceController extends Controller
             $customers = DB::connection('firebird')->table('TCustomer')
                 ->select('Kode', 'Nama', 'AlamatKantor', 'KotaKantor', 'Plafond', 'WAKTUBAYAR')
                 ->get();
-            
+
             // Create/update customer cache table di SQL Server (optional)
             foreach ($customers as $customer) {
                 DB::table('customer_cache')->updateOrInsert(
@@ -362,14 +441,14 @@ class FinanceController extends Controller
                     ]
                 );
             }
-            
+
             return response()->json(['success' => 'Customer data synchronized successfully']);
-            
+
         } catch (\Exception $e) {
             return response()->json(['error' => 'Sync failed: ' . $e->getMessage()], 500);
         }
-    }    
-    
+    }
+
     public function vendor_tt(Request $request)
     {
         try {
@@ -390,12 +469,12 @@ class FinanceController extends Controller
             if ($request->filled('date_start') && $request->filled('date_end')) {
                 $dateStart = $request->date_start;
                 $dateEnd = $request->date_end;
-                
+
                 // Filter berdasarkan Tglterima dari tabel VendorTT
                 $vendortt = $vendortt->whereHas('master_vend', function($query) use ($dateStart, $dateEnd) {
                     $query->whereBetween('Tglterima', [$dateStart, $dateEnd]);
                 });
-            }           
+            }
 
             // Try ordering by TglTerima from VendorTT using raw SQL
             try {
@@ -415,7 +494,7 @@ class FinanceController extends Controller
                 ]
             );
         }        return view('admin.acc.vendor_tt', compact('vendortt'));
-    }    
+    }
 
     public function update_po(Request $request)
     {
@@ -433,7 +512,7 @@ class FinanceController extends Controller
             ->select('NoOP', 'WaktuBayar')
             ->get();
         } elseif ($request->gudang_filter == 'Stationary') {
-            
+
             DB::connection('stationary')->beginTransaction();
             $data = DB::connection('stationary')->table('TOPStat')
             ->where('Periode', 'LIKE', $request->periode_manual.'%')
@@ -447,7 +526,7 @@ class FinanceController extends Controller
 
         foreach ($data as $item) {
             $po = PurchaseOrder::where('po_number', trim($item->NoOP))->first();
-            
+
             if ($po) {
                 $po->top = $item->WaktuBayar;
                 $po->save();
@@ -466,27 +545,33 @@ class FinanceController extends Controller
     {
         $search = $request->input('search') ? $request->input('search') : '';
 
-        $opi = Opi_M::with('kontrakm');
+        $opi = Opi_M::with(['kontrakm', 'kontrakd.kontrakm'])
+            ->where('opi_m.status_opi', 'Pending');
 
         if ($search) {
-            $opi = $opi->where('NoOPI', 'like', '%' . $search . '%')
-                ->orWhereHas('kontrakm', function ($query) use ($search) {
-                    $query->where('customer_name', 'like', '%' . $search . '%');
-                });
+            $opi = $opi->where(function ($q) use ($search) {
+                $q->where('opi_m.NoOPI', 'like', '%' . $search . '%')
+                    ->orWhereHas('kontrakm', function ($query) use ($search) {
+                        $query->where('customer_name', 'like', '%' . $search . '%');
+                    });
+            });
         }
 
-        $opi = $opi->where('status_opi', 'Pending')
-                    ->orderBy('created_at', 'asc');  // Ubah dari 'desc' ke 'asc'
+        // Total nominal seluruh hasil filter (bukan hanya halaman aktif)
+        $totalNominal = (clone $opi)
+            ->join('kontrak_d', 'kontrak_d.id', '=', 'opi_m.kontrak_d_id')
+            ->sum(DB::raw('kontrak_d.harga_pcs * opi_m.jumlahOrder'));
+        $totalQty = (clone $opi)->sum('opi_m.jumlahOrder');
 
-        $opi = $opi->paginate(10);
+        $opi = $opi->orderBy('opi_m.created_at', 'desc')->paginate(10)->appends($request->query());
 
-        return view('admin.acc.approve_opi', compact('opi', 'search'));
+        return view('admin.acc.approve_opi', compact('opi', 'search', 'totalNominal', 'totalQty'));
     }
 
     public function approve_opi_action(Request $request, $id)
     {
         $opi = Opi_M::findOrFail($id);
-        
+
         if ($opi->status_opi == 'Pending') {
             try {
                 $numb_opi = $opi->assign_numb_opi();
@@ -503,7 +588,7 @@ class FinanceController extends Controller
     {
         // Debug: Log the incoming request data
         Log::info('Bulk Approve Request Data:', $request->all());
-        
+
         $request->validate([
             'selected_opi' => 'required|array|min:1',
             'selected_opi.*' => 'exists:opi_m,id'
@@ -519,7 +604,7 @@ class FinanceController extends Controller
                 try {
                     // Menggunakan method baru dari model
                     $numb_opi = $opi->assign_numb_opi();
-                    
+
                     $approvedCount++;
                     $approvedNumbers[] = $numb_opi;
                 } catch (\Exception $e) {

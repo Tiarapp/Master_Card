@@ -1,25 +1,60 @@
+<style>
+  @media (max-width: 767.98px) {
+    .main-header {
+      min-height: 56px;
+      padding: 0.25rem 0.5rem;
+    }
+
+    .main-header .navbar-nav .nav-link {
+      padding: 0.5rem 0.5rem;
+      font-size: 0.82rem;
+    }
+
+    .main-header .navbar-nav .nav-item {
+      display: flex;
+      align-items: center;
+    }
+
+    .main-header .navbar-nav .dropdown-menu {
+      min-width: 220px;
+      font-size: 0.85rem;
+    }
+
+    .main-header .badge {
+      font-size: 0.6rem;
+      padding: 0.28rem 0.4rem;
+    }
+
+    .main-header .nav-user-label {
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .main-header [data-widget="pushmenu"] {
+      display: none;
+    }
+  }
+</style>
+
 <!-- Navbar -->
 <nav class="main-header navbar navbar-expand navbar-white navbar-light">
   <!-- Left navbar links -->
   <ul class="navbar-nav">
     <li class="nav-item">
-      <a class="nav-link" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
+      <a class="nav-link" data-widget="pushmenu" href="#" role="button" aria-label="Toggle sidebar"><i class="fas fa-bars"></i></a>
     </li>
     <li class="nav-item d-none d-sm-inline-block">
-      <a href="/" class="nav-link">Home</a>
-    </li>
-    <li class="nav-item d-none d-sm-inline-block">
-      <a href="#" class="nav-link">Contact</a>
+      <a href="/admin" class="nav-link">Home</a>
     </li>
   </ul>
-
-  
 
   <!-- Right navbar links -->
   <ul class="navbar-nav ml-auto">
     <!-- User Dropdown -->
     <li class="nav-item dropdown">
-      <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-toggle="dropdown" aria-expanded="false">
+      <a class="nav-link dropdown-toggle nav-user-label" href="#" id="userDropdown" role="button" data-toggle="dropdown" aria-expanded="false">
         <i class="fas fa-user"></i> {{ Auth::user()->name }}
       </a>
       <div class="dropdown-menu dropdown-menu-right" aria-labelledby="userDropdown">
@@ -40,82 +75,124 @@
         </form>
       </div>
     </li>
-    
-    @if (Auth::user()->divisi_id == 2)
+
     <!-- Notifications Dropdown -->
     <li class="nav-item dropdown">
       <a class="nav-link dropdown-toggle" href="#" id="notificationDropdown" role="button" data-toggle="dropdown" aria-expanded="false">
-        <i class="fas fa-bell"></i> Notifications 
+        <i class="fas fa-bell"></i>
         <span class="badge badge-danger" id="notificationCount">0</span>
       </a>
       <div class="dropdown-menu dropdown-menu-right" aria-labelledby="notificationDropdown" id="notificationList">
         <h6 class="dropdown-header">Notifications</h6>
+        <span class="dropdown-item-text text-danger notification-error d-none">Sebagian notifikasi tidak dapat dimuat. Coba muat ulang halaman.</span>
         <div class="dropdown-divider"></div>
         <a class="dropdown-item" href="{{ route('job.index') }}">
           <i class="fas fa-eye"></i> See All Notifications
         </a>
       </div>
     </li>
-    @endif
-    
+
     <!-- Fullscreen Button -->
     <li class="nav-item">
       <a class="nav-link" data-widget="fullscreen" href="#" role="button">
         <i class="fas fa-expand-arrows-alt"></i>
       </a>
     </li>
-    <li class="nav-item">
-      <a class="nav-link" data-widget="control-sidebar" data-slide="true" href="#" role="button">
-        <i class="fas fa-th-large"></i>
-      </a>
-    </li>
   </ul>
 </nav>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    fetchNotifications();
+    const notificationCount = document.getElementById('notificationCount');
+    const notificationList = document.getElementById('notificationList');
+    const canApproveDt = @json(in_array(Auth::user()->divisi_id, [2, 5]) && hasMenuAccess('ppic.dt_approval'));
+    let contractCount = 0;
+    let dtCount = 0;
+    let contractAvailable = false;
+    let dtAvailable = !canApproveDt;
 
-    function fetchNotifications() {
-      fetch('/getnotif')
-        .then(response => response.json())
+    function renderSummary() {
+      notificationCount.textContent = contractCount + dtCount;
+      notificationCount.title = contractAvailable && dtAvailable ? '' : 'Sebagian notifikasi tidak dapat dimuat';
+      notificationList.querySelector('.notification-error').classList.toggle('d-none', contractAvailable && dtAvailable);
+      const empty = notificationList.querySelector('.notification-empty');
+      if (empty) empty.remove();
+      if (contractAvailable && dtAvailable && contractCount + dtCount === 0) {
+        const item = document.createElement('span');
+        item.className = 'dropdown-item-text notification-empty';
+        item.textContent = 'No new notifications';
+        notificationList.insertBefore(item, notificationList.querySelector('.dropdown-divider'));
+      }
+    }
+
+    function fetchContractNotifications() {
+      fetch(@json(route('notif.open')))
+        .then(response => {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        })
         .then(data => {
-          const notificationCount = document.getElementById('notificationCount');
-          const notificationList = document.getElementById('notificationList');
-
-          notificationCount.textContent = data.length;
-
-          // Clear existing notifications except header and see all link
-          const existingItems = notificationList.querySelectorAll('.notification-item');
+          contractCount = data.length;
+          contractAvailable = true;
+          const existingItems = notificationList.querySelectorAll('.contract-notification');
           existingItems.forEach(item => item.remove());
 
-          if (data.length === 0) {
-            const noNotifItem = document.createElement('span');
-            noNotifItem.className = 'dropdown-item-text notification-item';
-            noNotifItem.textContent = 'No new notifications';
-            // Insert before the divider
-            const divider = notificationList.querySelector('.dropdown-divider');
-            notificationList.insertBefore(noNotifItem, divider);
-          } else {
-            const divider = notificationList.querySelector('.dropdown-divider');
-            data.forEach(notif => {
-              const item = document.createElement('a');
-              item.className = 'dropdown-item notification-item';
-              item.href = '#';
-              item.innerHTML = `
-                <strong>${notif.kode}</strong><br>
-                <small class="text-muted">${notif.pemohon}</small>
-              `;
-              notificationList.insertBefore(item, divider);
-            });
-          }
+          const divider = notificationList.querySelector('.dropdown-divider');
+          data.forEach(notif => {
+            const item = document.createElement('a');
+            item.className = 'dropdown-item contract-notification';
+            item.href = '#';
+            const code = document.createElement('strong');
+            code.textContent = notif.kode || '';
+            const requester = document.createElement('small');
+            requester.className = 'text-muted';
+            requester.textContent = notif.pemohon || '';
+            item.append(code, document.createElement('br'), requester);
+            notificationList.insertBefore(item, divider);
+          });
+          renderSummary();
         })
         .catch(error => {
+          contractAvailable = false;
+          renderSummary();
           console.error('Error fetching notifications:', error);
         });
     }
 
-    // Refresh notifications every 30 seconds
-    setInterval(fetchNotifications, 30000);
+    function fetchDtNotifications() {
+      if (!canApproveDt) return;
+      fetch(@json(route('notif.dt_approval')))
+        .then(response => {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        })
+        .then(data => {
+          dtCount = data.count;
+          dtAvailable = true;
+          const previous = notificationList.querySelector('.dt-notification');
+          if (previous) previous.remove();
+          if (dtCount > 0) {
+            const item = document.createElement('a');
+            item.className = 'dropdown-item dt-notification';
+            item.href = data.url;
+            item.textContent = dtCount + ' OPI menunggu approval perubahan DT';
+            notificationList.insertBefore(item, notificationList.querySelector('.dropdown-divider'));
+          }
+          renderSummary();
+        })
+        .catch(error => {
+          dtAvailable = false;
+          renderSummary();
+          console.error('Error fetching DT approval notifications:', error);
+        });
+    }
+
+    function refreshNotifications() {
+      fetchContractNotifications();
+      fetchDtNotifications();
+    }
+
+    refreshNotifications();
+    setInterval(refreshNotifications, 30000);
   });
 </script>
 <!-- /.navbar -->

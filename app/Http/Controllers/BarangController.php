@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PersediaanBj;
+use App\Services\SheetInventoryFilter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -100,7 +101,7 @@ class BarangController extends Controller
         ->leftJoin('TBarangConv', 'TPersediaan.KodeBrg', '=', 'TBarangConv.KodeBrg')
         ->select('TPersediaan.KodeBrg', 'TBarangConv.NamaBrg', 'TPersediaan.SaldoAkhirCrt as SaldoPcs', 'TPersediaan.SaldoAkhirKg as SaldoKg', 'TPersediaan.Periode', 'TBarangConv.BeratStandart', 'TBarangConv.Satuan', 'TBarangConv.IsiPerKarton', 'TBarangConv.WeightValue');
 
-        // Handle search - support multiple words with OR logic
+        // Handle month/period filter
         if (!$request->month) {
             $query->where('TPersediaan.Periode', 'LIKE', "%".$month."%");
         } else {
@@ -108,32 +109,20 @@ class BarangController extends Controller
             $month = $request->month;
         }
 
+        // Handle search - support multiple words with AND logic for period filter
         if ($request->has('search') && !empty($request->search)) {
             $search = strtoupper(trim($request->search));
-            
-            // Split search into individual words
-            $searchWords = explode(' ', $search);
             
             // Debug: Log the search parameters
             Log::info('Search parameters:', [
                 'original_search' => $request->search,
                 'processed_search' => $search,
-                'search_words' => $searchWords
             ]);
-            
-            $query->where(function($q) use ($searchWords, $search) {
-                // First, try to match the full search string
+
+            // Group search conditions to maintain period filter
+            $query->where(function($q) use ($search) {
                 $q->where('TPersediaan.KodeBrg', 'LIKE', '%'.$search.'%')
                   ->orWhere('TBarangConv.NamaBrg', 'LIKE', '%'.$search.'%');
-                
-                // Then, try to match individual words with OR logic
-                foreach ($searchWords as $word) {
-                    $word = trim($word);
-                    if (!empty($word) && strlen($word) > 1) {
-                        $q->orWhere('TPersediaan.KodeBrg', 'LIKE', '%'.$word.'%')
-                          ->orWhere('TBarangConv.NamaBrg', 'LIKE', '%'.$word.'%');
-                    }
-                }
             });
             
             // Debug: Log the final query
@@ -142,7 +131,49 @@ class BarangController extends Controller
 
         $barang = $query->orderBy('TPersediaan.KodeBrg', 'asc')->paginate(20);
 
-        return view('admin.fg.barang.indexnew', compact('barang', 'periode', 'month'));
+        // Get last mutation dates for items on current page
+        $kodeBrgList = collect($barang->items())->pluck('KodeBrg')->toArray();
+
+        $lastPhp = DB::connection('firebird2')->table('TDetPHP')
+            ->leftJoin('TPHP', 'TDetPHP.NoPHP', '=', 'TPHP.NoBukti')
+            ->select('TDetPHP.KodeBrg', DB::raw('MAX("TPHP"."TglPHP") as "TglMax"'))
+            ->whereIn('TDetPHP.KodeBrg', $kodeBrgList)
+            ->groupBy('TDetPHP.KodeBrg')
+            ->pluck('TglMax', 'KodeBrg');
+
+        $lastBbm = DB::connection('firebird2')->table('TDetBBMLuar')
+            ->leftJoin('TBBMLuar', 'TDetBBMLuar.NoBBM', '=', 'TBBMLuar.NoBukti')
+            ->select('TDetBBMLuar.KodeBrg', DB::raw('MAX("TBBMLuar"."TglBBM") as "TglMax"'))
+            ->whereIn('TDetBBMLuar.KodeBrg', $kodeBrgList)
+            ->groupBy('TDetBBMLuar.KodeBrg')
+            ->pluck('TglMax', 'KodeBrg');
+
+        $lastSj = DB::connection('firebird2')->table('TDetSJ')
+            ->leftJoin('TSuratJalan', 'TDetSJ.NomerSJ', '=', 'TSuratJalan.NomerSJ')
+            ->select('TDetSJ.KodeBrg', DB::raw('MAX("TSuratJalan"."TglSJ") as "TglMax"'))
+            ->whereIn('TDetSJ.KodeBrg', $kodeBrgList)
+            ->groupBy('TDetSJ.KodeBrg')
+            ->pluck('TglMax', 'KodeBrg');
+
+        $lastRepack = DB::connection('firebird2')->table('TDetRepack')
+            ->leftJoin('TRepack', 'TDetRepack.NoRepack', '=', 'TRepack.NoRepack')
+            ->select('TDetRepack.KodeBrg', DB::raw('MAX("TRepack"."TglRepack") as "TglMax"'))
+            ->whereIn('TDetRepack.KodeBrg', $kodeBrgList)
+            ->groupBy('TDetRepack.KodeBrg')
+            ->pluck('TglMax', 'KodeBrg');
+
+        $lastMutasi = [];
+        foreach ($kodeBrgList as $kode) {
+            $dates = array_filter([
+                $lastPhp[$kode] ?? null,
+                $lastBbm[$kode] ?? null,
+                $lastSj[$kode] ?? null,
+                $lastRepack[$kode] ?? null,
+            ]);
+            $lastMutasi[$kode] = !empty($dates) ? max($dates) : null;
+        }
+
+        return view('admin.fg.barang.indexnew', compact('barang', 'periode', 'month', 'lastMutasi'));
     }
 
     /**
@@ -215,7 +246,7 @@ class BarangController extends Controller
             ]);
 
             DB::connection('firebird2')->commit();
-            return redirect('admin/barang')->with('success', "Data Berhasil disimpan dengan kode Barang = ". $request->kodeBarang);
+            return redirect('admin/barang/new')->with('success', "Data Berhasil disimpan dengan kode Barang = ". $request->kodeBarang);
         } else {
             return redirect()->to(url()->previous())->with('danger', "Kode Barang ini ". $barang->KodeBrg." sudah ada dengan nama = ". $barang->NamaBrg);
         }
@@ -590,6 +621,88 @@ class BarangController extends Controller
         return view('admin.barangpembantu.index');
     }
 
+    public function bp_sheet(Request $request)
+    {
+        DB::connection('fbbp')->beginTransaction();
+        $periode = date("m/Y");
+
+        $filterService = new SheetInventoryFilter();
+        $searches = $filterService->parseSearch($request->input('search', []));
+        $baseQuery = DB::connection('fbbp')->table('TPersediaanConv')
+            ->leftJoin('TBarang', 'TPersediaanConv.KodeBrg', '=', 'TBarang.KodeBrg')
+            ->where('TPersediaanConv.Periode', 'LIKE', "%".$periode."%")
+            ->where(function ($query) {
+                $query->where('TPersediaanConv.KodeBrg', 'LIKE', '11.18.%')
+                    ->orWhere('TPersediaanConv.KodeBrg', 'LIKE', '11.19.%')
+                    ->orWhere('TPersediaanConv.KodeBrg', 'LIKE', '12.19.%');
+            });
+
+        $barang = $filterService->applySearch(clone $baseQuery, $searches)
+            ->select(
+                'TPersediaanConv.KodeBrg',
+                'TBarang.NamaBrg',
+                'TPersediaanConv.SaldoAkhirP as SaldoPrimer',
+                'TPersediaanConv.SaldoAkhirS as SaldoSekunder',
+                'TPersediaanConv.Periode',
+                'TBarang.NilaiKonversi',
+                'TBarang.SatuanP',
+                'TBarang.SatuanS'
+            )
+            ->orderBy('TPersediaanConv.KodeBrg', 'asc')
+            ->paginate(20)->appends(['search' => $searches]);
+
+        $kodeBrgList = collect($barang->items())->pluck('KodeBrg')->toArray();
+        $lastMutasi = [];
+
+        if (!empty($kodeBrgList)) {
+            $lastBbm = DB::connection('fbbp')->table('TDetBBMConv')
+                ->leftJoin('TBBMConv', 'TDetBBMConv.NoBBM', '=', 'TBBMConv.NoBukti')
+                ->select('TDetBBMConv.KodeBrg', DB::raw('MAX("TBBMConv"."TglMasuk") as "TglMax"'))
+                ->whereIn('TDetBBMConv.KodeBrg', $kodeBrgList)
+                ->groupBy('TDetBBMConv.KodeBrg')
+                ->pluck('TglMax', 'KodeBrg');
+
+            $lastReturBbk = DB::connection('fbbp')->table('TDetReturProd')
+                ->leftJoin('TReturProd', 'TDetReturProd.NoBBK', '=', 'TReturProd.NoBukti')
+                ->select('TDetReturProd.KodeBrg', DB::raw('MAX("TReturProd"."TglRetur") as "TglMax"'))
+                ->whereIn('TDetReturProd.KodeBrg', $kodeBrgList)
+                ->groupBy('TDetReturProd.KodeBrg')
+                ->pluck('TglMax', 'KodeBrg');
+
+            $lastBbk = DB::connection('fbbp')->table('TDetBBKConv')
+                ->leftJoin('TBBKConv', 'TDetBBKConv.NoBukti', '=', 'TBBKConv.NoBukti')
+                ->select('TDetBBKConv.KodeBrg', DB::raw('MAX("TBBKConv"."TglKeluar") as "TglMax"'))
+                ->whereIn('TDetBBKConv.KodeBrg', $kodeBrgList)
+                ->groupBy('TDetBBKConv.KodeBrg')
+                ->pluck('TglMax', 'KodeBrg');
+
+            $lastReturBbm = DB::connection('fbbp')->table('TDetReturBBM')
+                ->leftJoin('TReturBBM', 'TDetReturBBM.NoRetur', '=', 'TReturBBM.NoBukti')
+                ->select('TDetReturBBM.KodeBrg', DB::raw('MAX("TReturBBM"."TglRetur") as "TglMax"'))
+                ->whereIn('TDetReturBBM.KodeBrg', $kodeBrgList)
+                ->groupBy('TDetReturBBM.KodeBrg')
+                ->pluck('TglMax', 'KodeBrg');
+
+            foreach ($kodeBrgList as $kode) {
+                $dates = array_filter([
+                    $lastBbm[$kode] ?? null,
+                    $lastReturBbk[$kode] ?? null,
+                    $lastBbk[$kode] ?? null,
+                    $lastReturBbm[$kode] ?? null,
+                ]);
+
+                $timestamps = array_filter(array_map(function ($date) {
+                    $value = strtotime((string) $date);
+                    return $value !== false ? $value : null;
+                }, $dates));
+
+                $lastMutasi[$kode] = !empty($timestamps) ? date('d/m/Y', max($timestamps)) : null;
+            }
+        }
+
+        return view('admin.barangpembantu.sheet', compact('barang', 'lastMutasi', 'searches'));
+    }
+
     public function get_mutasi_bp(Request $request)
     {
         DB::connection('fbbp')->beginTransaction();
@@ -948,29 +1061,19 @@ class BarangController extends Controller
         }
     }
 
-    public function edit_retur($id)
+    public function edit_retur($nobukti)
     {
-        try {
             DB::connection('firebird2')->beginTransaction();
 
             // Get retur master data
             $retur = DB::connection('firebird2')->table('TReturJual')
-                ->where('NoBukti', $id)
+                ->where('NoBukti', 'LIKE', "%".$nobukti."%")
                 ->first();
-
-            if (!$retur) {
-                return redirect()->route('barang.retur')->with('error', 'Data retur tidak ditemukan');
-            }
-
-            // Check if retur is blocked (Y = allowed to edit)
-            if ($retur->Blocked !== 'Y') {
-                return redirect()->route('barang.retur')->with('error', 'Retur ini tidak dapat diedit karena status Blocked bukan Y');
-            }
 
             // Get retur detail data
             $returDetails = DB::connection('firebird2')->table('TDetReturJual')
                 ->leftJoin('TBarangConv', 'TDetReturJual.KodeBrg', '=', 'TBarangConv.KodeBrg')
-                ->where('TDetReturJual.NoRetur', $id)
+                ->where('TDetReturJual.NoRetur', $nobukti)
                 ->select(
                     'TDetReturJual.*',
                     'TBarangConv.NamaBrg'
@@ -983,10 +1086,6 @@ class BarangController extends Controller
 
             return view('admin.fg.barang.retur.edit', compact('retur', 'returDetails', 'cust'));
 
-        } catch (\Exception $e) {
-            DB::connection('firebird2')->rollback();
-            return redirect()->route('barang.retur')->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
-        }
     }
 
     public function update_retur(Request $request, $id)
@@ -1001,42 +1100,33 @@ class BarangController extends Controller
             'sj_details.*.keterangan' => 'required'
         ]);
 
-        try {
+        $nobukti = trim($id);
+
+        // try {
             DB::connection('firebird2')->beginTransaction();
 
             // Get existing retur data
             $existingRetur = DB::connection('firebird2')->table('TReturJual')
-                ->where('NoBukti', $id)
+                ->where('NoBukti', 'LIKE', "%".$nobukti."%")
                 ->first();
-
-            if (!$existingRetur) {
-                return redirect()->route('barang.retur')->with('error', 'Data retur tidak ditemukan');
-            }
-
-            // Check if retur is blocked (Y = allowed to edit)
-            if ($existingRetur->Blocked !== 'Y') {
-                return redirect()->route('barang.retur')->with('error', 'Retur ini tidak dapat diedit karena status Blocked bukan Y');
-            }
+            
+            // dd($request->all(), $existingRetur);
 
             $periode = date("m/Y", strtotime($request->tanggal));
             
             // Calculate totals from SJ details
-            $totalReturCrt = 0;
+            // $totalReturCrt = 0;
             $totalReturEcr = 0;
-            
-            foreach ($request->sj_details as $detail) {
-                $totalReturCrt += $detail['quantity'];
-            }
             
             // Update TReturJual (Master)
             DB::connection('firebird2')->table('TReturJual')
-                ->where('NoBukti', $id)
+                ->where('NoBukti', 'LIKE', "%".$nobukti."%")
                 ->update([
                     'Periode' => $periode,
                     'TglRetur' => $request->tanggal,
                     'KodeCust' => $request->KodeCust,
                     'NamaCust' => $request->NamaCust,
-                    'TotReturCrt' => $totalReturCrt,
+                    'TotReturCrt' => 0,
                     'TotReturEcr' => $totalReturEcr,
                     // Keep original Blocked status as Y for editing
                     'Blocked' => 'Y'
@@ -1044,13 +1134,13 @@ class BarangController extends Controller
 
             // Delete existing detail records
             DB::connection('firebird2')->table('TDetReturJual')
-                ->where('NoRetur', $id)
+                ->where('NoRetur', 'LIKE', "%".$nobukti."%")
                 ->delete();
 
             // Insert updated detail records
             foreach ($request->sj_details as $index => $detail) {
                 DB::connection('firebird2')->table('TDetReturJual')->insert([
-                    'NoRetur' => $id,
+                    'NoRetur' => $nobukti,
                     'KodeBrg' => $detail['kodeBrg'],
                     'Quantity' => $detail['quantity'],
                     'NomerSJ' => $detail['noSJ'] ?? '',
@@ -1064,10 +1154,10 @@ class BarangController extends Controller
 
             return redirect()->route('barang.retur')->with('success', 'Retur penjualan berhasil diupdate: ' . $id . ' (' . count($request->sj_details) . ' detail barang)');
 
-        } catch (\Exception $e) {
-            DB::connection('firebird2')->rollback();
-            return redirect()->back()->with('error', 'Gagal mengupdate retur penjualan: ' . $e->getMessage())->withInput();
-        }
+        // } catch (\Exception $e) {
+        //     DB::connection('firebird2')->rollback();
+        //     return redirect()->back()->with('error', 'Gagal mengupdate retur penjualan: ' . $e->getMessage())->withInput();
+        // }
     }
 
     public function show_retur($id)

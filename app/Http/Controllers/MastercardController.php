@@ -2,25 +2,35 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Customer;
+use App\Exports\McExport;
 use App\Models\DetPHP;
 use App\Models\Mastercard;
 use App\Models\Number_Sequence;
 use App\Models\Tracking;
 use App\Services\CrossDatabaseRelationService;
+use App\Services\MastercardApprovalService;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
 use Yajra\DataTables\DataTables;
 
 class MastercardController extends Controller
 {
+    private $approvalService;
+
+    public function __construct(MastercardApprovalService $approvalService)
+    {
+        $this->approvalService = $approvalService;
+    }
     /**
     * Display a listing of the resource.
     *
     * @return \Illuminate\Http\Response
     */
-    
+
     public function json(Request $request)
     {
         $columns = [
@@ -31,32 +41,32 @@ class MastercardController extends Controller
             5=>'cust',
             6=>'alamatKirim',
         ];
-        
+
         $totalData = Mastercard::count();
         $mastercard= Mastercard::get();
         // $mastercard = Kontrak_M::all();
-        
+
         // dd($mastercard);
-        
+
         $totalData = Mastercard::count();
         $limit = $request->input('length');
         $start = $request->input('start');
-        
+
         // dd($start);
-        
+
         if(empty($request->input('search.value')))
-        {            
+        {
             $mastercard = Mastercard::offset($start)
             ->limit(50)
             ->orderBy('id', 'desc')
             ->get();
-            
+
             $totalFiltered = Mastercard::count();
             // dd($opi);
         }
         else {
-            $search = $request->input('search.value'); 
-            
+            $search = $request->input('search.value');
+
             $mastercard =  Mastercard::where('kode','LIKE',"%{$search}%")
             ->orWhere('namaBarang', 'LIKE',"%{$search}%")
             ->orWhere('customer', 'LIKE',"%{$search}%")
@@ -64,14 +74,14 @@ class MastercardController extends Controller
             ->limit(50)
             ->orderBy('id', 'desc')
             ->get();
-            
+
             $totalFiltered = Mastercard::where('kode','LIKE',"%{$search}%")
             ->orWhere('namaBarang', 'LIKE',"%{$search}%")
             ->orWhere('customer', 'LIKE',"%{$search}%")
             ->count();
             // dd($opi);
         }
-        
+
         $data = array();
         if (!empty($mastercard)) {
             foreach ($mastercard as $mastercard)
@@ -80,7 +90,7 @@ class MastercardController extends Controller
                 $revisi = route('mastercard.revisi', $mastercard->id);
                 $print =  route('mastercard.pdfb1',$mastercard->id);
                 // $kirim =  route('mastercard.realisasi',$mastercard->id);
-                
+
                 if($mastercard->status == 5){
                     $nestedData['id'] = "<p style='color:#4842f5'>".$mastercard->id."</p>";
                     $nestedData['kode'] = "<p style='color:#4842f5'>".$mastercard->kode."</p>";
@@ -97,13 +107,13 @@ class MastercardController extends Controller
                     $nestedData['luasSheet'] = "<p style='color:#4842f5'>".$mastercard->luasSheet."</p>";
                     $nestedData['keterangan'] = "<p style='color:#4842f5'>".$mastercard->keterangan."</p>";
                     $nestedData['blok'] = "<p style='color:#4842f5'>".$mastercard->text."</p>";
-                    $nestedData['action'] = 
+                    $nestedData['action'] =
                     "<ul>
                     &emsp;<li><button class='btn-danger btn-sm mr-2'><a style='color:white' href='{$print}' title='Print' ><span class='glyphicon glyphicon-list'>Print</span></a></button></li>
                     &emsp;<li><button class='btn-warning btn-sm mr-2'><a style='color:white' href='{$revisi}' title='Edit' ><span class='glyphicon glyphicon-list'>Edit</span></a></button></li>
                     &emsp;<li><button class='btn-primary btn-sm mr-2'><a style='color:white' href='{$edit}' title='Revisi' ><span class='glyphicon glyphicon-list'>Revisi</span></a></button></li>
                     </ul>";
-                } else {                    
+                } else {
                     $nestedData['id'] = $mastercard->id;
                     $nestedData['kode'] = $mastercard->kode;
                     $nestedData['revisi'] = $mastercard->revisi;
@@ -119,42 +129,42 @@ class MastercardController extends Controller
                     $nestedData['luasSheet'] = $mastercard->luasSheet;
                     $nestedData['keterangan'] = $mastercard->keterangan;
                     $nestedData['blok'] = $mastercard->text;
-                    $nestedData['action'] = 
+                    $nestedData['action'] =
                     "<ul>
                     &emsp;<li><button class='btn-danger btn-sm mr-2'><a style='color:white' href='{$print}' title='Print' ><span class='glyphicon glyphicon-list'>Print</span></a></button></li>
                     &emsp;<li><button class='btn-warning btn-sm mr-2'><a style='color:white' href='{$revisi}' title='Edit' ><span class='glyphicon glyphicon-list'>Edit</span></a></button></li>
                     &emsp;<li><button class='btn-primary btn-sm mr-2'><a style='color:white' href='{$edit}' title='Revisi' ><span class='glyphicon glyphicon-list'>Revisi</span></a></button></li>
                     </ul>";
                 }
-                
-                
+
+
                 // dd($nestedData);
                 $data[] = $nestedData;
-                
+
             }
         }
-        
+
         $json_data = array(
-            "draw"            => intval($request->input('draw')),  
-            "recordsTotal"    => intval($totalData),  
-            "recordsFiltered" => intval($totalFiltered), 
+            "draw"            => intval($request->input('draw')),
+            "recordsTotal"    => intval($totalData),
+            "recordsFiltered" => intval($totalFiltered),
             "data"            => $data,
             "start"           => $start,
             "limit"           => $limit
         );
-        
+
         // dd($json_data);
-        echo json_encode($json_data); 
+        echo json_encode($json_data);
     }
-    
+
     public function get_mc_all()
     {
-        
+
         // "AA";
         $mc = Mastercard::query();
-        
+
         // dd($mc);
-        
+
         return DataTables::of($mc)
         ->addColumn('action', function(Mastercard $mastercard) {
             $data = [
@@ -164,24 +174,24 @@ class MastercardController extends Controller
         })
         ->make(true);
     }
-    
+
     public function indexb1()
     {
         return view('admin.mastercard.index');
     }
-    
+
     public function indexdc()
     {
         $mc = DB::table('mc')
         ->where('tipeBox', '=', 'DC')
         ->orderBy('id','desc')
         ->get();
-        
+
         // dd($mc);
-        
+
         return view('admin.mastercard.index', compact('mc'));
     }
-    
+
     /**
     * Show the form for creating a new resource.
     *
@@ -189,35 +199,75 @@ class MastercardController extends Controller
     */
     public function create()
     {
-        $nomer = Number_Sequence::where('noBukti', '=', 'mastercard')->first();
-        $kode = 'MC'. $nomer->nomer;
-        $cust = DB::connection('firebird')->table('TCustomer')->get();
-        $cust = Customer::all();
-        $substance = DB::table('substance')
-        ->leftJoin('jenis_gram as linerAtas', 'jenisGramLinerAtas_id', '=', 'linerAtas.id')
-        ->leftJoin('jenis_gram as bf', 'jenisGramFlute1_id', '=', 'bf.id')
-        ->leftJoin('jenis_gram as linerTengah', 'jenisGramLinerTengah_id', '=', 'linerTengah.id')
-        ->leftJoin('jenis_gram as cf', 'jenisGramFlute2_id', '=', 'cf.id')
-        ->leftJoin('jenis_gram as linerBawah', 'jenisGramLinerBawah_id', '=', 'linerBawah.id')
-        ->select('substance.*', 'linerAtas.gramKertas AS linerAtas', 'bf.gramKertas AS bf', 'linerTengah.gramKertas AS linerTengah', 'cf.gramKertas AS cf', 'linerBawah.gramKertas AS linerBawah')
-        ->get();
-        $box = DB::table('box')->get();
-        $colorcombine = DB::table('color_combine')->get();
         $joint = DB::table('joint')->get();
-        $koli = DB::table('koli')->get();
-        
-        return view('admin.mastercard.create', compact([
-            'kode',
-            'cust',
-            'substance',
-            'box',
-            'colorcombine',
-            'joint',
-            'koli'
-        ]));
-        
+
+        return view('admin.mastercard.create', compact('joint'));
     }
-    
+
+    public function createCustomers(Request $request)
+    {
+        $columns = ['Kode', 'Nama', 'AlamatKantor', 'TelpKantor', 'FaxKantor', 'AlamatKirim'];
+        $query = DB::connection('firebird')->table('TCustomer')->select($columns);
+
+        return $this->createTableData($request, $query, $columns);
+    }
+
+    public function createSubstances(Request $request)
+    {
+        $columns = [
+            'substance.id', 'substance.kode', 'substance.namaMc', 'substance.namaLog',
+            'linerAtas.gramKertas', 'bf.gramKertas', 'linerTengah.gramKertas',
+            'cf.gramKertas', 'linerBawah.gramKertas',
+        ];
+        $query = DB::table('substance')
+            ->leftJoin('jenis_gram as linerAtas', 'jenisGramLinerAtas_id', '=', 'linerAtas.id')
+            ->leftJoin('jenis_gram as bf', 'jenisGramFlute1_id', '=', 'bf.id')
+            ->leftJoin('jenis_gram as linerTengah', 'jenisGramLinerTengah_id', '=', 'linerTengah.id')
+            ->leftJoin('jenis_gram as cf', 'jenisGramFlute2_id', '=', 'cf.id')
+            ->leftJoin('jenis_gram as linerBawah', 'jenisGramLinerBawah_id', '=', 'linerBawah.id')
+            ->select(
+                'substance.id', 'substance.kode', 'substance.namaMc', 'substance.namaLog',
+                'linerAtas.gramKertas as linerAtas', 'bf.gramKertas as bf',
+                'linerTengah.gramKertas as linerTengah', 'cf.gramKertas as cf',
+                'linerBawah.gramKertas as linerBawah'
+            );
+
+        return $this->createTableData($request, $query, $columns);
+    }
+
+    private function createTableData(Request $request, Builder $query, array $columns)
+    {
+        $total = (clone $query)->count();
+        $search = trim((string) $request->input('search.value', ''));
+
+        if ($search !== '') {
+            $search = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtoupper($search, 'UTF-8'));
+            $query->where(function ($query) use ($columns, $search) {
+                foreach ($columns as $column) {
+                    $wrapped = $query->getGrammar()->wrap($column);
+                    $query->orWhereRaw("UPPER($wrapped) LIKE ? ESCAPE '!'", ['%' . $search . '%']);
+                }
+            });
+        }
+
+        $filtered = $search === '' ? $total : (clone $query)->count();
+        $order = (int) $request->input('order.0.column', 0);
+        $direction = $request->input('order.0.dir') === 'desc' ? 'desc' : 'asc';
+        $length = max(1, min((int) $request->input('length', 10), 100));
+        $start = max(0, (int) $request->input('start', 0));
+
+        $rows = $query->orderBy($columns[$order] ?? $columns[0], $direction)
+            ->offset($start)->limit($length)->get();
+
+        return response()->json([
+            'draw' => (int) $request->input('draw', 0),
+            'recordsTotal' => $total,
+            'recordsFiltered' => $filtered,
+            'data' => $rows,
+        ]);
+
+    }
+
     /**
     * Store a newly created resource in storage.
     *
@@ -226,10 +276,18 @@ class MastercardController extends Controller
     */
     public function store(Request $request)
     {
+        return $this->approvalService->transaction(function () use ($request) {
+            return $this->storeWithApprovals($request);
+        });
+    }
+
+    private function storeWithApprovals(Request $request)
+    {
+        $this->approvalService->validate($request);
         $messages = [
             'koli.required' => 'Mohon isi Kolom Koli'
         ];
-        
+
         $this->validate($request, [
             'kode' => 'required',
             'revisi' => 'nullable',
@@ -267,25 +325,25 @@ class MastercardController extends Controller
             'gambar'    => 'nullable|file|mimes:jpeg,png,jpg|max: 1048',
             'createdBy' => 'required',
         ], $messages);
-        
+
         // dd($request->file('gambar'));
         $file = $request->file('gambar');
         if ($file != null) {
             $nama_file = time()."_".$file->getClientOriginalName();
-            
+
             $tujuan_upload = 'upload';
             $file->move($tujuan_upload, $nama_file);
         } else {
             $nama_file = '';
         }
-        
+
         if ($request->outConv == null || $request->outConv == '') {
             $outconv = 1;
         } else {
             $outconv = $request->outConv;
         }
-        
-        
+
+
         $mc = Mastercard::create([
             'kode' => $request->kode,
             'revisi' => "R0",
@@ -323,6 +381,7 @@ class MastercardController extends Controller
             'doubleJoint' => $request->doublejoint,
             'lock' => 0,
             'box_id' => $request->box_id,
+            'fsc' => $request->fsc,
             'gramSheetBoxKontrak' => $request->gramSheetBoxKontrak,
             'gramSheetBoxKontrak2' => $request->gramSheetBoxKontrak2,
             'gramSheetCorrKontrak' => $request->gramSheetCorrKontrak,
@@ -337,20 +396,25 @@ class MastercardController extends Controller
             'createdBy' => $request->createdBy
         ]);
 
+        $this->approvalService->save($mc, $request);
+
         $nomer = Number_Sequence::where('noBukti', 'LIKE', 'mastercard')->first();
         $nomer->nomer = $nomer->nomer + 1;
 
         $nomer->save();
-        
+
 
         Tracking::create([
-            'user' => Auth::user()->name,
-            'event' => "Update MC ".$mc->kode
+            'user'   => Auth::user()->name,
+            'tipe'   => 'Mastercard',
+            'event'  => "Tambah MC ".$mc->kode."-".$mc->revisi,
+            'before' => '-',
+            'after'  => 'Kode: '.$mc->kode.', Nama Barang: '.$mc->namaBarang.', Customer: '.$mc->customer
         ]);
-        
+
         return redirect('mastercard');
     }
-    
+
     /**
     * Display the specified resource.
     *
@@ -361,7 +425,7 @@ class MastercardController extends Controller
     {
         //
     }
-    
+
     /**
     * Show the form for editing the specified resource.
     *
@@ -370,10 +434,7 @@ class MastercardController extends Controller
     */
     public function edit($id)
     {
-        // $item = DB::connection('firebird2')->table('TBarangConv')->get();
         $cust = DB::connection('firebird')->table('TCustomer')->get();
-        // $cust = Customer::all();
-        // dd($cust);
         $substance = DB::table('substance')
         ->leftJoin('jenis_gram as linerAtas', 'jenisGramLinerAtas_id', '=', 'linerAtas.id')
         ->leftJoin('jenis_gram as bf', 'jenisGramFlute1_id', '=', 'bf.id')
@@ -386,7 +447,7 @@ class MastercardController extends Controller
         $colorcombine = DB::table('color_combine')->get();
         $joint = DB::table('joint')->get();
         $koli = DB::table('koli')->get();
-        
+
         $mc = DB::table('mc')
         ->leftJoin('box', 'box_id', '=', 'box.id')
         ->leftJoin('substance as subskontrak', 'substanceKontrak_id', '=', 'subskontrak.id')
@@ -395,9 +456,7 @@ class MastercardController extends Controller
         ->where('mc.id', '=', $id)
         ->select('mc.*','color_combine.id as ccid','color_combine.nama as ccnama','subskontrak.namaMc as subsKontrak','subsproduksi.namaMc as subsProduksi', 'box.panjangDalamBox as panjangDalam','box.lebarDalamBox as lebarDalam','box.tinggiDalamBox as tinggiDalam', 'box.id as box_id' )
         ->first();
-        
-        // dd($mc->tipeCust);
-        // $tipe = null;
+
         if ($mc->tipeCust === "000") {
             $tipe = "Sheet";
         }elseif ($mc->tipeCust === "001") {
@@ -419,16 +478,14 @@ class MastercardController extends Controller
         } else {
             $tipe = "";
         }
-        
-        // dd($tipe);
+
         $kodemc = DB::table('mc')
         ->where('kode', '=', $mc->kode)
         ->get();
-        
+
         $revisi = count($kodemc);
-        
+
         return view('admin.mastercard.edit', compact([
-            // 'item',
             'cust',
             'tipe',
             'substance',
@@ -440,7 +497,7 @@ class MastercardController extends Controller
             'revisi'
         ]));
     }
-    
+
     /**
     * Update the specified resource in storage.
     *
@@ -450,19 +507,31 @@ class MastercardController extends Controller
     */
     public function update(Request $request)
     {
-        
+        return $this->approvalService->transaction(function () use ($request) {
+            return $this->updateWithApprovals($request);
+        });
+    }
+
+    private function updateWithApprovals(Request $request)
+    {
+        $this->approvalService->validate($request);
+        $request->validate([
+            'source_mastercard_id' => ['required', 'integer', Rule::exists('mc', 'id')->where('kode', $request->kode)],
+        ]);
+        $source = Mastercard::with('approvals')->findOrFail($request->source_mastercard_id);
+
         $kode = DB::table('mc')
         ->where('kode', '=', $request->kode)
         ->get();
-        
+
         $rev = "R".count($kode);
-        
+
         // dd($rev);
-        
+
         $messages = [
             'koli.required' => 'Mohon isi Kolom Koli'
         ];
-        
+
         $this->validate($request, [
             'kode' => 'required',
             'revisi' => 'nullable',
@@ -502,23 +571,23 @@ class MastercardController extends Controller
             'gambar'    => 'nullable|file|mimes:jpeg,png,jpg|max: 1048',
             'createdBy' => 'required',
         ], $messages);
-        
+
         $file = $request->file('gambar');
         if ($file != null) {
             $nama_file = time()."_".$file->getClientOriginalName();
-            
+
             $tujuan_upload = 'upload';
             $file->move($tujuan_upload, $nama_file);
         } else {
             $nama_file = $request->old;
         }
-        
+
         if ($request->outConv == '' ||$request->outConv == null) {
             $outconv = 1;
         } else {
             $outconv = $request->outConv;
         }
-        
+
         $mc = Mastercard::create([
             'kode' => $request->kode,
             'revisi' => "R".$request->revisi,
@@ -555,6 +624,7 @@ class MastercardController extends Controller
             'wax' => $request->wax,
             'doubleJoint' => $request->doublejoint,
             'box_id' => $request->box_id,
+            'fsc' => $request->fsc,
             'gramSheetBoxKontrak' => $request->gramSheetBoxKontrak,
             'gramSheetBoxKontrak2' => $request->gramSheetBoxKontrak2,
             'gramSheetCorrKontrak' => $request->gramSheetCorrKontrak,
@@ -569,14 +639,19 @@ class MastercardController extends Controller
             'createdBy' => $request->createdBy
         ]);
 
+        $this->approvalService->save($mc, $request, $source);
+
         Tracking::create([
-            'user' => Auth::user()->name,
-            'event' => "Tambah Revisi MC ".$mc->kode."-".$mc->revisi
+            'user'   => Auth::user()->name,
+            'tipe'   => 'Mastercard',
+            'event'  => "Tambah Revisi MC ".$mc->kode."-".$mc->revisi,
+            'before' => '-',
+            'after'  => 'Kode: '.$mc->kode.'-'.$mc->revisi.', Nama Barang: '.$mc->namaBarang.', Customer: '.$mc->customer
         ]);
-        
+
         return redirect('mastercard');
     }
-    
+
     public function revisi($id)
     {
         // $item = DB::connection('firebird2')->table('TBarangConv')->get();
@@ -594,7 +669,7 @@ class MastercardController extends Controller
         $colorcombine = DB::table('color_combine')->get();
         $joint = DB::table('joint')->get();
         $koli = DB::table('koli')->get();
-        
+
         $mc = DB::table('mc')
         ->leftJoin('box', 'box_id', '=', 'box.id')
         ->leftJoin('substance as subskontrak', 'substanceKontrak_id', '=', 'subskontrak.id')
@@ -603,18 +678,18 @@ class MastercardController extends Controller
         ->where('mc.id', '=', $id)
         ->select('mc.*','color_combine.id as ccid','color_combine.nama as ccnama','subskontrak.namaMc as subsKontrak','subsproduksi.namaMc as subsProduksi', 'box.panjangDalamBox as panjangDalam','box.lebarDalamBox as lebarDalam','box.tinggiDalamBox as tinggiDalam', 'box.id as box_id' )
         ->first();
-        
+
         $kodemc = DB::table('mc')
         ->where('kode', '=', $mc->kode)
         ->get();
-        
-        
+
+
         if ($mc->revisi === '') {
             $revisi = 0;
         } else {
             $revisi = preg_replace("/[^0-9]/","",$mc->revisi);
         }
-        
+
         if ($mc->tipeCust === "000") {
             $tipe = "Sheet";
         }elseif ($mc->tipeCust === "001") {
@@ -636,7 +711,7 @@ class MastercardController extends Controller
         } else {
             $tipe = "";
         }
-        
+
         return view('admin.mastercard.revisi', compact([
             'cust',
             // 'item',
@@ -650,7 +725,7 @@ class MastercardController extends Controller
             'revisi'
         ]));
     }
-    
+
     /**
     * Remove the specified resource from storage.
     *
@@ -659,30 +734,73 @@ class MastercardController extends Controller
     */
     public function saveRevisi($id, Request $request)
     {
-        $mc = Mastercard::find($id);
+        return $this->approvalService->transaction(function () use ($id, $request) {
+            return $this->saveRevisiWithApprovals($id, $request);
+        });
+    }
+
+    private function saveRevisiWithApprovals($id, Request $request)
+    {
+        $this->approvalService->validate($request);
+        $mc = Mastercard::findOrFail($id);
+
+        // Snapshot semua field MC sebelum diubah
+        $before_mc = json_encode([
+            'kode'                  => $mc->kode,
+            'revisi'                => $mc->revisi,
+            'namaBarang'            => $mc->namaBarang,
+            'kodeBarang'            => $mc->kodeBarang,
+            'customer'              => $mc->customer,
+            'tipeCust'              => $mc->tipeCust,
+            'tipeBox'               => $mc->tipeBox,
+            'flute'                 => $mc->flute,
+            'joint'                 => $mc->joint,
+            'lebarSheet'            => $mc->lebarSheet,
+            'panjangSheet'          => $mc->panjangSheet,
+            'lebarSheetBox'         => $mc->lebarSheetBox,
+            'panjangSheetBox'       => $mc->panjangSheetBox,
+            'substanceKontrak_id'   => $mc->substanceKontrak_id,
+            'substanceProduksi_id'  => $mc->substanceProduksi_id,
+            'gramSheetBoxKontrak'   => $mc->gramSheetBoxKontrak,
+            'gramSheetBoxProduksi'  => $mc->gramSheetBoxProduksi,
+            'gramSheetCorrKontrak'  => $mc->gramSheetCorrKontrak,
+            'gramSheetCorrProduksi' => $mc->gramSheetCorrProduksi,
+            'outConv'               => $mc->outConv,
+            'koli'                  => $mc->koli,
+            'bungkus'               => $mc->bungkus,
+            'wax'                   => $mc->wax,
+            'tipeMc'                => $mc->tipeMc,
+            'keterangan'            => $mc->keterangan,
+            'box_id'                => $mc->box_id,
+            'fsc'                   => $mc->fsc,
+            'colorCombine_id'       => $mc->colorCombine_id,
+        ]);
+
         if($request->revisi == null){
             $rev = null;
         } else {
             $rev = "R".$request->revisi;
         }
-        
+
         $file = $request->file('gambar');
         if ($file != null) {
             $nama_file = time()."_".$file->getClientOriginalName();
-            
+
             $tujuan_upload = 'upload';
             $file->move($tujuan_upload, $nama_file);
         } else {
             $nama_file = $request->old;
         }
-        
+
         if ($request->outConv == 0) {
             $outconv = 1;
         } else {
             $outconv = $request->outConv;
         }
-        
+
         // dd($rev);
+        $old_kode_mc    = $mc->kode;
+        $old_revisi_mc  = $mc->revisi;
         $mc->kode = $request->kode;
         $mc->revisi = $rev;
         $mc->kodeBarang = $request->kodeBarang;
@@ -724,24 +842,58 @@ class MastercardController extends Controller
         $mc->gramSheetCorrKontrak = $request->gramSheetCorrKontrak;
         $mc->gramSheetCorrProduksi = $request->gramSheetCorrProduksi;
         $mc->box_id = $request->box_id;
+        $mc->fsc = $request->fsc;
         $mc->colorCombine_id = $request->colorCombine_id;
         $mc->lastUpdatedBy = Auth::user()->name;
         $mc->gambar = $nama_file;
 
         $mc->save();
+        $this->approvalService->save($mc, $request);
 
         Tracking::create([
-            'user' => Auth::user()->name,
-            'event' => "Update MC ".$mc->kode."-".$mc->revisi
+            'user'   => Auth::user()->name,
+            'tipe'   => 'Mastercard',
+            'event'  => "Update MC ".$mc->kode."-".$mc->revisi,
+            'before' => $before_mc,
+            'after'  => json_encode([
+                'kode'                  => $mc->kode,
+                'revisi'                => $mc->revisi,
+                'namaBarang'            => $request->namaBarang,
+                'kodeBarang'            => $request->kodeBarang,
+                'customer'              => $request->customer,
+                'tipeCust'              => $request->golongan,
+                'tipeBox'               => $request->tipebox,
+                'flute'                 => $request->flute,
+                'joint'                 => $request->joint,
+                'lebarSheet'            => $request->lebarSheet,
+                'panjangSheet'          => $request->panjangSheet,
+                'lebarSheetBox'         => $request->lebarSheetBox,
+                'panjangSheetBox'       => $request->panjangSheetBox,
+                'substanceKontrak_id'   => $request->substanceKontrak_id,
+                'substanceProduksi_id'  => $request->substanceProduksi_id,
+                'gramSheetBoxKontrak'   => $request->gramSheetBoxKontrak,
+                'gramSheetBoxProduksi'  => $request->gramSheetBoxProduksi,
+                'gramSheetCorrKontrak'  => $request->gramSheetCorrKontrak,
+                'gramSheetCorrProduksi' => $request->gramSheetCorrProduksi,
+                'outConv'               => $request->outConv,
+                'koli'                  => $request->koli,
+                'bungkus'               => $request->bungkus,
+                'wax'                   => $request->wax,
+                'tipeMc'                => $request->tipeMc,
+                'keterangan'            => $request->keterangan,
+                'box_id'                => $request->box_id,
+                'fsc'                   => $request->fsc,
+                'colorCombine_id'       => $request->colorCombine_id,
+            ]),
         ]);
-        
+
         return redirect('mastercard');
-        
-        
+
+
     }
-    
+
     public function pdfprint($id)
-    {   
+    {
         $mc = DB::table('mc')
         ->leftJoin('substance as SubsProduksi','substanceProduksi_id', '=', 'SubsProduksi.id')
         ->leftJoin('substance as SubsKontrak', 'substanceKontrak_id', '=', 'SubsKontrak.id')
@@ -763,7 +915,7 @@ class MastercardController extends Controller
         ->leftJoin('jenis_gram as linerBawahP', 'SubsProduksi.jenisGramLinerBawah_id', '=', 'linerBawahP.id')
         ->leftJoin('box', 'box_id', 'box.id')
         ->select('mc.*', 'SubsProduksi.namaMc AS SubsProduksiNama', 'SubsKontrak.namaMc AS SubsKontrakNama', 'color_combine.nama AS colComNama', 'box.lebarDalamBox AS lebarDalamBox', 'box.panjangDalamBox AS panjangDalamBox', 'box.tinggiDalamBox AS tinggiDalamBox', 'box.tipeCreasCorr AS tipeCrease', 'box.kuping', 'box.panjangCrease', 'box.lebarCrease1', 'box.lebarCrease2', 'box.flapCrease', 'box.tinggiCrease', 'linerAtasK.jenisKertasMc as JAtasK', 'linerBawahK.jenisKertasMc as JBawahK', 'linerAtasK.gramKertas as AtasK', 'bfK.gramKertas as bfK', 'linerTengahK.gramKertas as TengahK', 'cfK.gramKertas as cfK', 'linerBawahK.gramKertas as linerBawahK', 'linerAtasP.gramKertas as AtasP', 'bfP.gramKertas as bfP', 'linerTengahP.gramKertas as TengahP', 'cfP.gramKertas as cfP', 'linerBawahP.gramKertas as BawahP', 'linerBawahK.gramKertas as BawahK', 'linerAtasP.jenisKertasMc as JAtasP', 'linerBawahP.jenisKertasMc as JBawahP', 'color1.nama as warna1', 'color2.nama as warna2', 'color3.nama as warna3', 'color4.nama as warna4', 'color5.nama as warna5', 'box.kuping as kuping', 'box.kuping2 as kuping2', 'box.panjangCrease', 'box.lebarCrease1', 'box.lebarCrease2', 'box.flapCrease', 'box.tinggiCrease')
-        
+
         ->where('mc.id', $id)
         ->first();
         // dd($mc);
@@ -779,30 +931,30 @@ class MastercardController extends Controller
             return view('admin.mastercard.printb1double', compact('mc', 'namaSubsK', 'namaSubsP'));
         }
 
-        
+
         if ($mc->tipeMc == 'DC' || $mc->tipeMc == 'B3') {
             return view('admin.mastercard.printdc', compact('mc','namaSubsK','namaSubsP'));
         } else if ($mc->tipeMc == 'B1 Terbalik' ) {
             return view('admin.mastercard.printb1t', compact('mc','namaSubsK','namaSubsP'));
         } else if ($mc->tipeMc == 'B1'){
             return view('admin.mastercard.printb1', compact('mc','namaSubsK','namaSubsP'));
-        } else if ($mc->tipeMc == 'SHEET' || $mc->tipeMc == 'LAYER' || $mc->tipeMc == 'SINGLEFACE' || $mc->tipeMc == 'SH') {
+        } else if ($mc->tipeMc == 'SHEET' || $mc->tipeMc == 'LAYER' || $mc->tipeMc == 'SINGLEFACE' || $mc->tipeMc == 'SH' || $mc->tipeMc == 'PALET') {
             // dd($mc);
             return view('admin.mastercard.printsheet', compact('mc','namaSubsK','namaSubsP'));
         }
     }
-    
+
     public function add_note($id,Request $request)
     {
         $mc = Mastercard::findOrFail($id);
-        
+
         $mc->note ;
     }
 
     public function select_view(Request $request)
     {
         $mastercards = new Mastercard();
-        
+
         if($request->search)
         {
             $mastercards = $mastercards->where('kode', 'like', '%'.$request->search.'%')
@@ -825,11 +977,11 @@ class MastercardController extends Controller
         $mc = $mc->with(['substanceProduksi', 'substanceKontrak', 'box', 'colorCombine'])
             ->where('id', $id)
             ->first();
-        
+
         $data = [
             'mc' => $mc
         ];
-        
+
         return response()->json($data);
     }
 
@@ -843,19 +995,23 @@ class MastercardController extends Controller
             }
 
             $cacheKey = 'php_data_summary_' . md5(json_encode($request->only(['search', 'filter'])));
-            
+
             // STEP 1: Coba ambil dari cache dulu (5 menit cache)
             $phpData = \Illuminate\Support\Facades\Cache::remember($cacheKey, 300, function() {
                 try {
                     DB::connection('firebird2')->beginTransaction();
                     // LIMIT data untuk performa - hanya ambil 1000 records teratas
                     $phpDataRaw = DB::connection('firebird2')
-                        ->select('SELECT FIRST 1000 TRIM("KodeBrg") as KodeBrg, SUM("Quantity") as totalBbm, COUNT(*) as total_records 
-                                 FROM "TDetPHP" 
+                        // ->select('SELECT FIRST 1000 TRIM("KodeBrg") as KodeBrg, SUM("Quantity") as totalBbm, COUNT(*) as total_records
+                        //          FROM "TDetPHP"
+                        //          GROUP BY TRIM("KodeBrg")
+                        //          ORDER BY SUM("Quantity") DESC');
+                        ->select('SELECT TRIM("KodeBrg") as KodeBrg, SUM("Quantity") as totalBbm, COUNT(*) as total_records
+                                 FROM "TDetPHP"
                                  GROUP BY TRIM("KodeBrg")
                                  ORDER BY SUM("Quantity") DESC');
                     DB::connection('firebird2')->commit();
-                    
+
                     return collect($phpDataRaw)->map(function($item) {
                         $item->KODEBRG = trim($item->KODEBRG ?? '');
                         return $item;
@@ -867,15 +1023,15 @@ class MastercardController extends Controller
                 }
             });
 
-            
+
             // STEP 2: Optimized Mastercard query dengan pagination-first approach
             $perPage = 20;
             $currentPage = request()->get('page', 1);
-            
-            
+
+
             // STEP 3: Query MC dengan pagination langsung - TIDAK ambil semua data dulu
             $mcQuery = Mastercard::select('id', 'kode','revisi','namaBarang', 'kodeBarang', 'tipeBox', 'customer', 'created_at');
-            
+
             // Tambahkan search jika ada
             if ($request->has('search') && !empty($request->search)) {
                 $searchTerm = $request->search;
@@ -886,7 +1042,7 @@ class MastercardController extends Controller
                       ->orWhere('customer', 'LIKE', "%{$searchTerm}%");
                 });
             }
-            
+
             // Pre-filter berdasarkan PHP data jika diperlukan
             if ($request->has('filter') && !empty($request->filter)) {
                 if ($request->filter === 'with_php') {
@@ -895,18 +1051,18 @@ class MastercardController extends Controller
                     $mcQuery->whereNotIn('kodeBarang', $phpData->keys()->toArray());
                 }
             }
-            
+
             // LANGSUNG PAGINATE - tidak load semua data
             $mcWithPhp = $mcQuery->orderBy('created_at', 'desc')
                 ->paginate($perPage, ['*'], 'page', $currentPage)
                 ->appends($request->query());
-            
-            
+
+
             // STEP 4: Hanya proses data yang ada di halaman aktif - TIDAK semua data
             $mcWithPhp->getCollection()->transform(function($mc) use ($phpData) {
                 $trimmedKodeBarang = trim($mc->kodeBarang ?? '');
                 $phpRecord = $phpData->get($trimmedKodeBarang);
-                
+
                 $mc->php_data = [
                     'total_quantity' => $phpRecord ? ($phpRecord->TOTALBBM ?? 0) : 0,
                     'total_records' => $phpRecord ? ($phpRecord->TOTAL_RECORDS ?? 0) : 0,
@@ -914,7 +1070,7 @@ class MastercardController extends Controller
                     'kode_brg' => $phpRecord ? ($phpRecord->KODEBRG ?? $trimmedKodeBarang) : $trimmedKodeBarang,
                     'original_kode' => $mc->kodeBarang,
                 ];
-                
+
                 return $mc;
             });
 
@@ -922,7 +1078,7 @@ class MastercardController extends Controller
             $summary = \Illuminate\Support\Facades\Cache::remember('mc_summary_stats', 600, function() use ($phpData) {
                 $totalMc = Mastercard::count();
                 $mcWithPhpCount = Mastercard::whereIn('kodeBarang', $phpData->keys()->toArray())->count();
-                
+
                 return [
                     'total_mc' => $totalMc,
                     'mc_with_php' => $mcWithPhpCount,
@@ -947,10 +1103,10 @@ class MastercardController extends Controller
             } catch (\Exception $rollbackError) {
                 // Ignore rollback errors if connection is already broken
             }
-            
+
             // Log error untuk debugging
             \Illuminate\Support\Facades\Log::error('Cross-database relation error: ' . $e->getMessage());
-            
+
             return $this->showFirebirdUnavailableMessage($e->getMessage());
         }
     }
@@ -963,9 +1119,9 @@ class MastercardController extends Controller
         // Get basic Mastercard data without Firebird integration
         $perPage = 20;
         $currentPage = request()->get('page', 1);
-        
+
         $mcQuery = Mastercard::select('id', 'kode','revisi','namaBarang', 'kodeBarang', 'tipeBox', 'customer', 'created_at');
-        
+
         // Tambahkan search jika ada
         if (request()->has('search') && !empty(request('search'))) {
             $searchTerm = request('search');
@@ -976,11 +1132,11 @@ class MastercardController extends Controller
                   ->orWhere('customer', 'LIKE', "%{$searchTerm}%");
             });
         }
-        
+
         $mcWithPhp = $mcQuery->orderBy('created_at', 'desc')
             ->paginate($perPage, ['*'], 'page', $currentPage)
             ->appends(request()->query());
-        
+
         // Add empty PHP data for all records
         $mcWithPhp->getCollection()->transform(function($mc) {
             $mc->php_data = [
@@ -1000,8 +1156,8 @@ class MastercardController extends Controller
             'total_php_quantity' => 0
         ];
 
-        $errorMsg = $errorMessage ? 
-            "Firebird database tidak tersedia: " . $errorMessage : 
+        $errorMsg = $errorMessage ?
+            "Firebird database tidak tersedia: " . $errorMessage :
             "Firebird database tidak tersedia. Extension pdo_firebird belum terinstall.";
 
         return view('admin.ppic.mc.mc_bbm', [
@@ -1021,10 +1177,10 @@ class MastercardController extends Controller
             // Test 1: Raw SQL langsung
             $phpTest = DB::connection('firebird2')
                 ->select('SELECT FIRST 3 TRIM(KodeBrg) as KodeBrg, Quantity FROM TDetPHP');
-            
+
             // Test 2: Menggunakan Service
             $cachedPhp = CrossDatabaseRelationService::getAllPhpDataCached();
-            
+
             // Test 3: Single record test
             $singleTest = CrossDatabaseRelationService::findMastercardWithPhp('TEST001');
 
@@ -1056,8 +1212,8 @@ class MastercardController extends Controller
         try {
             // Ambil semua data PHP
             $phpDataRaw = DB::connection('firebird2')
-                ->select('SELECT TRIM(KodeBrg) as KodeBrg, SUM(Quantity) as totalBbm, COUNT(*) as total_records 
-                         FROM TDetPHP 
+                ->select('SELECT TRIM(KodeBrg) as KodeBrg, SUM(Quantity) as totalBbm, COUNT(*) as total_records
+                         FROM TDetPHP
                          GROUP BY TRIM(KodeBrg)');
 
             // Simpan ke tabel sementara di MySQL (jika diperlukan)
@@ -1086,4 +1242,66 @@ class MastercardController extends Controller
         }
     }
 
+    /**
+     * Export MC data to Excel
+     *
+     * @param Request $request
+     * @return \Symfony\Component\HttpFoundation\BinaryFileResponse
+     */
+    public function export(Request $request)
+    {
+        $search = $request->input('search');
+        $customer = $request->input('customer');
+        $tipeMc = $request->input('tipeMc');
+
+        $fileName = 'mastercard_export_' . date('Y-m-d_H-i-s') . '.xlsx';
+
+        return Excel::download(new McExport($search, $customer, $tipeMc), $fileName);
+    }
+
+    public function index_new(Request $request)
+    {
+        $mastercards = Mastercard::with(['substanceProduksi', 'substanceKontrak', 'box', 'colorCombine']);
+
+        $search = $request->input('search');
+
+        if ($search) {
+            $mastercards->where(function($query) use ($search) {
+                $query->where('kode', 'like', "%{$search}%")
+                      ->orWhere('namaBarang', 'like', "%{$search}%")
+                      ->orWhere('kodeBarang', 'like', "%{$search}%")
+                      ->orWhere('customer', 'like', "%{$search}%");
+            });
+        }
+
+        $mastercards = $mastercards->orderBy('created_at', 'desc')->paginate(20);
+
+        $codes = $mastercards->getCollection()->pluck('kodeBarang')
+            ->filter(function ($code) { return is_string($code) && trim($code) !== ''; })
+            ->map(function ($code) { return trim($code); })->unique()->values();
+        $generatedCodes = $codes->isEmpty() ? [] : DB::table('mastercard_firebird_generations')
+            ->whereIn('kode_barang', $codes->all())->pluck('kode_barang')->flip()->all();
+
+        // Append all request parameters to pagination links
+        $mastercards->appends($request->query());
+
+        return view('admin.mastercard.index_new', compact('mastercards', 'search', 'generatedCodes'));
+    }
+
+    public function history($id)
+    {
+        $mc = Mastercard::findOrFail($id);
+
+        if ($mc->revisi == null || $mc->revisi == "R0") {
+            $history = Mastercard::select('id', 'kode', 'revisi', 'namaBarang', 'parent_id')
+                ->where('parent_id', $mc->id)->orWhere('id', $mc->id)->orderBy('id', 'desc')->get();
+        } else {
+            $history = Mastercard::select('id', 'kode', 'revisi', 'namaBarang', 'parent_id')
+                ->where('parent_id', $mc->parent_id)
+                ->orWhere('id', $mc->parent_id)
+                ->orderBy('id', 'desc')->get();
+        }
+
+        return json_encode($history);
+    }
 }

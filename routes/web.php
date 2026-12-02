@@ -3,6 +3,7 @@
 use App\Exports\OpiExport;
 use App\Exports\VendorTTExport;
 use App\Http\Controllers\Admin\Accounting\FinanceController;
+use App\Http\Controllers\Admin\Accounting\KasKecilController;
 use App\Http\Controllers\Admin\Accounting\KontrakAccController;
 use App\Http\Controllers\Admin\Converting\ConvertingController;
 use App\Http\Controllers\Admin\Data\BarangTeknikController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SJ_Palet_DController;
 use App\Http\Controllers\Stellar\BP\BbmController;
+use App\Http\Controllers\Vehicle\TransactionLoadController;
 use App\Models\Accounting\VendorTT;
 use App\Models\Accounting\VendorTTDet;
 use App\Models\Kontrak_D;
@@ -85,18 +87,18 @@ Route::get('/admin', function () {
         }
 
     $realisasi = $dt->kirim;
-        
+
     $opi = Opi_M::where('nama', 'NOT LIKE', '%CANCEL%')
         ->where('tglKirimDt', 'LIKE', '%'.$periode.'%')
         ->leftJoin('mc', 'mc_id', '=', 'mc.id')
-        ->get();    
+        ->get();
 
-    $tonase = 0;    
+    $tonase = 0;
     foreach ($opi as $key) {
         $order = $key->jumlahOrder * $key->gramSheetBoxKontrak;
         $tonase = $tonase + $order ;
     }
-    
+
     $data = RealisasiKirim::select('id', DB::raw('SUM(kg_kirim) as kirim, DATE_FORMAT(realisasi_kirim.tanggal_kirim, "%Y-%m") as periode'))
     // ->where('tanggal_kirim', 'LIKE', '%'.$periode.'%')
     ->orderBy('periode', 'Desc')
@@ -111,24 +113,28 @@ Route::get('/admin', function () {
     $kontrak = Kontrak_M::where('tglKontrak', 'LIKE', '%'.$periode.'%')
             ->get();
     $jumlah_kontrak = count($kontrak);
-    return view('admin.index', compact('jumlah_kontrak','tonase','realisasi', 'all_periode','data', 'kontrak_open'));
+
+    $tracking_updates = \App\Models\Tracking::whereIn('tipe', ['Mastercard', 'Kontrak', 'OPI'])
+        ->orderBy('created_at', 'desc')->take(100)->get();
+
+    return view('admin.index', compact('jumlah_kontrak','tonase','realisasi', 'all_periode','data', 'kontrak_open', 'tracking_updates'));
 })->middleware(['auth'])->name('admin');
 
 
 Route::middleware(['auth'])->group(function (){
-    
+
     // Profile Management Routes
     Route::get('/profile', 'ProfileController@index')->name('profile.index');
     Route::put('/profile/update', 'ProfileController@updateProfile')->name('profile.update');
     Route::get('/profile/change-password', 'ProfileController@showChangePasswordForm')->name('profile.change-password');
     Route::post('/profile/change-password', 'ProfileController@updatePassword')->name('profile.update-password');
     Route::get('/profile/password-requirements', 'ProfileController@getPasswordRequirements')->name('profile.password-requirements');
-    
+
     // API routes for BBK Roll functionality
     Route::get('/api/inventories/available', [App\Http\Controllers\InventoryController::class, 'getAvailableInventories'])->name('api.inventories.available');
     Route::get('/api/inventories/paginated', [App\Http\Controllers\InventoryController::class, 'getPaginatedInventory'])->name('inventory.paginated');
     Route::get('/api/inventories/{id}', [App\Http\Controllers\InventoryController::class, 'getInventoryDetails'])->name('api.inventories.details');
-    
+
     //Satuan
     Route::get('/admin/satuans', 'SatuansController@index')->name('satuan');
     Route::get('/admin/satuans/create', 'SatuansController@create')->name('satuan.create');
@@ -137,7 +143,7 @@ Route::middleware(['auth'])->group(function (){
     Route::put('/admin/satuans/update/{id}', 'SatuansController@update');
     Route::get('/admin/satuans/show/{id}', 'SatuansController@show');
     Route::get('/admin/satuans/delete/{id}', 'SatuansController@updateDeleted');
-    
+
     //Divisi
     Route::get('/admin/divisi', 'DivisiController@index')->name('divisi');
     Route::get('/admin/divisi/create', 'DivisiController@create')->name('divisi.create');
@@ -146,7 +152,7 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/divisi/edit/{id}', 'DivisiController@edit');
     Route::put('/admin/divisi/update/{id}', 'DivisiController@update')->name('divisi.update');
     Route::get('/admin/divisi/delete/{id}', 'DivisiController@updateDeleted');
-    
+
     //Flute
     Route::get('/admin/flute', 'FluteController@index')->name('flute');
     Route::get('/admin/flute/create', 'FluteController@create')->name('flute.create');
@@ -164,7 +170,7 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/jenisdowntime/edit/{id}', 'JenisDowntimeController@edit');
     Route::put('/admin/jenisdowntime/update/{id}', 'JenisDowntimeController@update');
     Route::get('/admin/jenisdowntime/delete/{id}', 'JenisDowntimeController@updateDeleted');
-    
+
     //Mata Uang
     Route::get('/admin/matauang', 'MataUangController@index')->name('matauang');
     Route::get('/admin/matauang/create', 'MataUangController@create')->name('matauang.create');
@@ -173,7 +179,7 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/matauang/edit/{id}', 'MataUangController@edit');
     Route::put('/admin/matauang/update/{id}', 'MataUangController@update');
     Route::get('/admin/matauang/delete/{id}', 'MataUangController@updateDeleted');
-    
+
     //Joint
     Route::get('/admin/joint', 'JointController@index')->name('joint');
     Route::get('/admin/joint/create', 'JointController@create')->name('joint.create');
@@ -182,7 +188,7 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/joint/edit/{id}', 'JointController@edit');
     Route::put('/admin/joint/update/{id}', 'JointController@update');
     Route::get('/admin/joint/delete/{id}', 'JointController@updateDeleted');
-    
+
     //Sheet
     Route::get('converting/getsheet', [ConvertingController::class, 'get_sheet'])->name('getsheet');
     Route::get('converting/sheet', [ConvertingController::class, 'index_sheet'])->name('sheet');
@@ -192,7 +198,7 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/sheet/edit/{id}', 'SheetController@edit');
     Route::put('/admin/sheet/update/{id}', 'SheetController@update');
     Route::get('/admin/sheet/delete/{id}', 'SheetController@updateDeleted');
-    
+
     //Box
     Route::get('/admin/box', 'BoxController@index')->name('box');
     Route::get('/admin/box/create', 'BoxController@create')->name('box.create');
@@ -201,7 +207,7 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/box/edit/{id}', 'BoxController@edit');
     Route::put('/admin/box/update/{id}', 'BoxController@update')->name('box.update');
     Route::get('/admin/box/delete/{id}', 'BoxController@updateDeleted');
-    
+
     //Koli
     Route::get('/admin/koli', 'KoliController@index')->name('koli');
     Route::get('/admin/koli/create', 'KoliController@create')->name('koli.create');
@@ -210,7 +216,7 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/koli/edit/{id}', 'KoliController@edit');
     Route::put('/admin/koli/update/{id}', 'KoliController@update');
     Route::get('/admin/koli/delete/{id}', 'KoliController@updateDeleted');
-    
+
     //Substance
     Route::get('/admin/substance', 'SubstanceController@index')->name('substance');
     Route::get('/admin/substance/create', 'SubstanceController@create')->name('substance.create');
@@ -219,7 +225,7 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/substance/edit/{id}', 'SubstanceController@edit');
     Route::put('/admin/substance/update/{id}', 'SubstanceController@update');
     Route::get('/admin/substance/delete/{id}', 'SubstanceController@updateDeleted');
-    
+
     //Jenis Gram
     Route::get('/admin/jenisgram', 'JenisGramController@index')->name('jenisgram');
     Route::get('/admin/jenisgram/create', 'JenisGramController@create')->name('jenisgram.create');
@@ -228,8 +234,8 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/jenisgram/edit/{id}', 'JenisGramController@edit');
     Route::put('/admin/jenisgram/update/{id}', 'JenisGramController@update');
     Route::get('/admin/jenisgram/delete/{id}', 'JenisGramController@updateDeleted');
-    
-    
+
+
     //Tipe Box
     Route::get('/admin/boxtype', 'BoxTypeController@index')->name('boxtype');
     Route::get('/admin/boxtype/create', 'BoxTypeController@create')->name('boxtype.create');
@@ -238,7 +244,7 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/boxtype/edit/{id}', 'BoxTypeController@edit');
     Route::put('/admin/boxtype/update/{id}', 'BoxTypeController@update');
     Route::get('/admin/boxtype/delete/{id}', 'BoxTypeController@updateDeleted');
-    
+
     //Warna
     Route::get('/admin/warna', 'WarnaController@index')->name('warna');
     Route::get('/admin/warna/create', 'WarnaController@create')->name('warna.create');
@@ -247,22 +253,24 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/warna/edit/{id}', 'WarnaController@edit');
     Route::put('/admin/warna/update/{id}', 'WarnaController@update');
     Route::get('/admin/warna/delete/{id}', 'WarnaController@updateDeleted');
-    
+
     //Warna Combine
     Route::get('/admin/colorcombine', 'ColorCombineController@index')->name('colorcombine');
     Route::get('/admin/colorcombine/create', 'ColorCombineController@create')->name('colorcombine.create');
     Route::post('/admin/colorcombine/store', 'ColorCombineController@store')->name('colorcombine.store');
-    
-    
+    Route::get('/admin/colorcombine/select', 'ColorCombineController@color_select2')->name('colorcombine.select');
+
+
     //Sales
     Route::get('/admin/sales', 'SalesController@index')->name('sales');
+    Route::get('/admin/sales/export-customer', 'SalesController@exportCustomer')->name('sales.export_customer');
     Route::get('/admin/sales/create', 'SalesController@create')->name('sales.create');
     Route::post('/admin/sales/store', 'SalesController@store')->name('sales.store');
     Route::get('/admin/sales/show/{id}', 'SalesController@show');
     Route::get('/admin/sales/edit/{id}', 'SalesController@edit');
     Route::put('/admin/sales/update/{id}', 'SalesController@update');
     Route::get('/admin/sales/delete/{id}', 'SalesController@updateDeleted');
-    
+
     //Palet Item
     Route::get('/admin/palet', 'PaletController@index')->name('palet');
     Route::get('/admin/sycn_sj', 'PaletController@sync_sj')->name('sync_sj');
@@ -273,7 +281,21 @@ Route::middleware(['auth'])->group(function (){
     Route::put('/admin/palet/update/{id}', 'PaletController@update');
     Route::get('/admin/palet/delete/{id}', 'PaletController@updateDeleted');
     // Route::post('/admin/palet/getPalet/{id}', 'PaletController@updateDeleted')->name('palet.getPalet');
-    
+
+    //Mutasi Palet Customer (keluar ke customer / masuk dari customer)
+    Route::get('/admin/palet_mutasi', 'PaletMutasiController@index')->name('palet_mutasi');
+    Route::get('/admin/palet_mutasi/export', 'PaletMutasiController@export')->name('palet_mutasi.export');
+    Route::get('/admin/palet_mutasi/create', 'PaletMutasiController@create')->name('palet_mutasi.create');
+    Route::post('/admin/palet_mutasi/store', 'PaletMutasiController@store')->name('palet_mutasi.store');
+    Route::get('/admin/palet_mutasi/edit/{id}', 'PaletMutasiController@edit')->name('palet_mutasi.edit');
+    Route::put('/admin/palet_mutasi/update/{id}', 'PaletMutasiController@update')->name('palet_mutasi.update');
+    Route::delete('/admin/palet_mutasi/delete/{id}', 'PaletMutasiController@destroy')->name('palet_mutasi.destroy');
+    Route::get('/admin/palet_mutasi/internal/create', 'PaletMutasiController@createInternal')->name('palet_mutasi.internal.create');
+    Route::post('/admin/palet_mutasi/internal/store', 'PaletMutasiController@storeInternal')->name('palet_mutasi.internal.store');
+    Route::get('/admin/palet_mutasi/internal/edit/{id}', 'PaletMutasiController@editInternal')->name('palet_mutasi.internal.edit');
+    Route::put('/admin/palet_mutasi/internal/update/{id}', 'PaletMutasiController@updateInternal')->name('palet_mutasi.internal.update');
+    Route::delete('/admin/palet_mutasi/internal/delete/{id}', 'PaletMutasiController@destroyInternal')->name('palet_mutasi.internal.destroy');
+
     //Surat Jalan
     Route::get('/admin/sj_palet', 'SJ_Palet_DController@index')->name('sj_palet');
     Route::get('/admin/sj_palet/create', 'SJ_Palet_DController@create')->name('sj_palet.create');
@@ -284,18 +306,19 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/sj_palet/delete/{id}', 'SJ_Palet_DController@updateDeleted');
     Route::get('/admin/sj_palet/pdf/{sj_palet_m_id}', 'SJ_Palet_DController@pdfprint');
     Route::get('/export/sjpalet', [SJ_Palet_DController::class, 'export_sjpalet_excel'])->name('export.sjpalet');
-    
+    Route::delete('/admin/sj_palet/delete/{id}', 'SJ_Palet_DController@destroy')->name('sj_palet.destroy');
+
     //Supplier
     Route::get('/admin/supplier', 'SuppliersController@index')->name('supplier');
     Route::get('/admin/supplier/show/{id}', 'SuppliersController@show')->name('supplier.show');
-    
+
     //Barang Jadi
     Route::get('/admin/barang', 'BarangController@index')->name('barang');
     Route::get('/admin/barang/new', 'BarangController@indexnew')->name('barang.indexnew');
     Route::get('/admin/fg/returjual', 'BarangController@returjual')->name('barang.retur');
     Route::get('/admin/fg/returjual/create', 'BarangController@create_retur')->name('barang.retur.create');
     Route::post('/admin/fg/returjual/store', 'BarangController@store_retur')->name('barang.retur.store');
-    Route::get('/admin/fg/returjual/{nobukti}/edit', 'BarangController@edit_retur')->name('barang.retur.edit');
+    Route::get('/admin/fg/returjual/edit/{nobukti}', 'BarangController@edit_retur')->name('barang.retur.edit');
     Route::put('/admin/fg/returjual/{nobukti}', 'BarangController@update_retur')->name('barang.retur.update');
     Route::get('/admin/fg/returjual/{nobukti}', 'BarangController@show_retur')->name('barang.retur.show');
     Route::get('/returjual/{tanggal}', 'BarangController@get_kode_retur')->name('barang.retur.get_kode');
@@ -304,33 +327,50 @@ Route::middleware(['auth'])->group(function (){
     Route::post('/admin/barang/store', 'BarangController@store')->name('barang.store');
     Route::post('/admin/barang/mutasi', 'BarangController@getMutasi')->name('barang.mutasi');
     Route::get('/barang/{kode}', 'BarangController@get_barang')->name('get_barang');
-    
+
     //Mastercard
     Route::name('mastercard.')->prefix('mastercard')->group(function() {
         Route::get('/json', 'MastercardController@json')->name('json');
         Route::get('/get_data', 'MastercardController@select_view')->name('get_data');
-        Route::get('/', 'MastercardController@indexb1')->middleware(['auth'])->name('b1');
+        // Route::get('/', 'MastercardController@indexb1')->middleware(['auth'])->name('b1');
+        Route::get('/', 'MastercardController@index_new')->middleware(['auth'])->name('index_new');
         Route::get('/dc', 'MastercardController@indexdc')->middleware(['auth'])->name('dc');
         Route::get('/create', 'MastercardController@create')->name('create');
+        Route::get('/create/customers', 'MastercardController@createCustomers')->name('create.customers');
+        Route::get('/create/substances', 'MastercardController@createSubstances')->name('create.substances');
         Route::post('/store', 'MastercardController@store')->name('store');
+        Route::post('/{id}/generate-firebird', 'MastercardFirebirdItemController@store')->middleware('auth')->name('generate_firebird');
         Route::get('/edit/{id}', 'MastercardController@edit')->name('edit');
         Route::get('/revisi/{id}', 'MastercardController@revisi')->name('revisi');
         Route::post('/prosesRevisi/{id}', 'MastercardController@saveRevisi')->name('saveRevisi');
         Route::post('/update', 'MastercardController@update')->name('update');
+        Route::get('/{id}/approvals', 'MastercardApprovalController@index')->middleware('auth')->name('approvals');
+        Route::post('/{id}/approvals', 'MastercardApprovalController@store')->middleware('auth')->name('approvals.store');
+        Route::get('/{id}/approvals/{approvalId}', 'MastercardApprovalController@show')->middleware('auth')->name('approvals.show');
+        Route::get('/{id}/approvals/{approvalId}/file', 'MastercardApprovalController@file')->middleware('auth')->name('approvals.file');
         Route::get('/pdf/{id}', 'MastercardController@pdfprint')->name('pdfb1');
         Route::get('/show/{id}', [MastercardController::class, 'single'])->name('show');
+        Route::get('/export', [MastercardController::class, 'export'])->name('export');
+        Route::get('/history/{id}', [MastercardController::class, 'history'])->name('history');
+    });
+
+    Route::name('vehicle.')->prefix('vehicle')->group(function() {
+        Route::get('/', [TransactionLoadController::class, 'index'])->name('index');
+        Route::post('/store', [TransactionLoadController::class, 'store'])->name('store');
+        Route::put('/update/{id}', [TransactionLoadController::class, 'update'])->name('update');
     });
 
     Route::get('mastercard/select', [MastercardController::class, 'select_view'])->name('mastercard.select');
 
     //Converting
-    
+
     //Kontrak
     Route::post('kontrakjson', 'Kontrak_DController@json')->name('kontrak.json');
     Route::get('/admin/kontrak', 'Kontrak_DController@index')->middleware(['auth'])->name('kontrak');
     // Route::get('/admin/kontrak/json', 'Kontrak_DController@json')->name('kontrak.json');
     Route::get('/admin/kontrak/create', 'Kontrak_DController@create')->name('kontrak.create');
     Route::post('/admin/kontrak/store', 'Kontrak_DController@store')->name('kontrak.store');
+    Route::post('/admin/kontrak/import-realisasi', 'Kontrak_DController@importRealisasi')->name('kontrak.import_realisasi');
     Route::post('/admin/kontrak/store_realisasi', 'Kontrak_DController@store_realisasi')->name('kontrak.store_realisasi');
     Route::get('/admin/kontrak/edit/{id}', 'Kontrak_DController@edit')->name('kontrak.edit');
     Route::get('/admin/kontrak/realisasi/{id}', 'Kontrak_DController@add_realisasi')->name('kontrak.realisasi');
@@ -352,6 +392,9 @@ Route::middleware(['auth'])->group(function (){
 
     //Delivery Time
     Route::get('/admin/dt', 'DTController@index')->middleware(['auth'])->name('dt');
+    Route::get('/admin/ppic/dt-approval', 'DTController@pendingPpic')->name('ppic.dt.approval');
+    Route::post('/admin/ppic/dt-approval/{id}', 'DTController@approvePpic')->name('ppic.dt.approve');
+    Route::post('/admin/ppic/dt-approval/{id}/reject', 'DTController@reject')->name('ppic.dt.reject');
     Route::get('/admin/dt/edit/{id}', 'DTController@edit')->name('dt.edit');
     Route::put('/admin/dt/update/{id}', 'DTController@update')->name('dt.update');
     Route::get('/admin/dt/approve/{id}', 'DTController@approve')->name('dt.approve');
@@ -375,7 +418,13 @@ Route::middleware(['auth'])->group(function (){
 
     Route::get('/admin/opinew', [OpiController::class, 'index_new'])->name('opinew');
     Route::get('/admin/opi/plan_kirim', [OpiController::class, 'plan_kirim'])->name('opi.plan_kirim');
+    Route::get('/admin/opi/plan_kirim/search', [OpiController::class, 'plan_kirim_search'])->name('opi.plan_kirim.search');
+    Route::get('/admin/opi/plan_kirim/drafts', [OpiController::class, 'plan_kirim_draft_list'])->name('opi.plan_kirim.draft.list');
+    Route::get('/admin/opi/plan_kirim/drafts/{id}', [OpiController::class, 'plan_kirim_draft_show'])->name('opi.plan_kirim.draft.show');
+    Route::post('/admin/opi/plan_kirim/drafts', [OpiController::class, 'plan_kirim_draft_store'])->name('opi.plan_kirim.draft.store');
+    Route::delete('/admin/opi/plan_kirim/drafts/{id}', [OpiController::class, 'plan_kirim_draft_destroy'])->name('opi.plan_kirim.draft.destroy');
     Route::get('/admin/opi/plan_kirim/export', [OpiController::class, 'plan_kirim_export'])->name('opi.plan_kirim.export');
+    Route::post('/admin/opi/plan_kirim/export', [OpiController::class, 'plan_kirim_export_selected'])->name('opi.plan_kirim.export.selected');
     Route::get('/admin/opi/intake', [OpiController::class, 'intakeMonthly'])->name('opi.intake');
     Route::get('/admin/opi/intake/export', [OpiController::class, 'exportIntakeMonthly'])->name('opi.intake.export');
     Route::get('/vendortt/export', function (Request $request){
@@ -396,14 +445,14 @@ Route::middleware(['auth'])->group(function (){
             if ($request->filled('date_start') && $request->filled('date_end')) {
                 $dateStart = $request->date_start;
                 $dateEnd = $request->date_end;
-                
+
                 // Filter berdasarkan Tglterima dari tabel VendorTT
                 $vendortt = $vendortt->whereHas('master_vend', function($query) use ($dateStart, $dateEnd) {
                     $query->whereBetween('Tglterima', [$dateStart, $dateEnd]);
                 });
             }
             $fileName = 'VendorTT_';
-            
+
             if ($request->filled('date_start') && $request->filled('date_end')) {
                 $fileName .= date('Ymd', strtotime($request->date_start)) . '_to_' . date('Ymd', strtotime($request->date_end));
             } elseif ($request->filled('periode_manual')) {
@@ -411,41 +460,118 @@ Route::middleware(['auth'])->group(function (){
             } else {
                 $fileName .= date('Ymd');
             }
-            
+
             if ($request->filled('gudang_filter')) {
                 $fileName .= '_' . strtolower($request->gudang_filter);
             }
-            
+
             $fileName .= '_' . now()->format('His') . '.xlsx';
-            
+
             return Excel::download(new VendorTTExport($vendortt), $fileName);
     })->name('acc.vendor_tt.export');
+
     Route::get('/opi/export', function (Request $request) {
         $page = $request->input('page', 1);
-        $opi = Opi_M::where('status_opi', '=', 'Proses');
+        $opi = Opi_M::with('mc', 'dt', 'kontrakm', 'kontrakd')
+            ->whereIn('status_opi', ['Proses', 'closed']);
 
         if($request->search) {
-            $opi->where(function($query) use ($request) {
-                $query->whereHas('kontrakm', function($q) use ($request) {
-                    $q->where('customer_name', 'LIKE', '%' . $request->search . '%')
-                      ->orWhere('poCustomer', 'LIKE', '%' . $request->search . '%')
-                      ->orWhere('kode', 'LIKE', '%' . $request->search . '%');
+            $search = $request->search;
+
+            $opi->where(function($query) use ($search) {
+                $query->whereHas('kontrakm', function($q) use ($search) {
+                    $q->where('customer_name', 'LIKE', '%' . $search . '%')
+                      ->orWhere('poCustomer', 'LIKE', '%' . $search . '%')
+                      ->orWhere('kode', 'LIKE', '%' . $search . '%');
                 })
-                ->orWhere('NoOPI', 'LIKE', '%' . $request->search . '%')
-                ->orWhereHas('mc', function($q) use ($request) {
-                    $q->where('kode', 'LIKE', '%' . $request->search . '%')
-                      ->orWhere('namaBarang', 'LIKE', '%' . $request->search . '%');
+                ->orWhere('NoOPI', 'LIKE', '%' . $search . '%')
+                ->orWhereHas('mc', function($q) use ($search) {
+                    $q->where('kode', 'LIKE', '%' . $search . '%')
+                      ->orWhere('namaBarang', 'LIKE', '%' . $search . '%');
                 });
             });
+        }
+
+        if ($request->filled('warna')) {
+            $warna = $request->warna;
+            $opi->whereHas('mc.colorcombine', function($query) use ($warna) {
+                $query->where('nama', 'LIKE', '%' . $warna . '%');
+            });
+        }
+
+        if ($request->filled('date_start')) {
+            $opi->whereDate('updated_at', '>=', $request->date_start);
+        }
+
+        if ($request->filled('date_end')) {
+            $opi->whereDate('updated_at', '<=', $request->date_end);
         }
 
         $opi = $opi->orderBy('updated_at', 'desc')
             ->orderBy('NoOPI', 'desc')
             ->paginate(50, ['*'], 'page', $page);
-        // dd($opi);
-        return Excel::download(new OpiExport($opi), 'opi.xlsx');
+
+        $fileName = 'opi_page_' . $page;
+        if ($request->filled('date_start') || $request->filled('date_end')) {
+            $fileName .= '_' . ($request->date_start ?: 'start') . '_to_' . ($request->date_end ?: 'end');
+        }
+
+        return Excel::download(new OpiExport($opi), $fileName . '.xlsx');
     })->name('opi.export');
-    
+
+    Route::post('/opi/export/queue', 'OpiExportController@store')->name('opi.export.queue');
+    Route::get('/opi/export/status', 'OpiExportController@status')->name('opi.export.status');
+    Route::get('/opi/export/download/{id}', 'OpiExportController@download')->name('opi.export.download');
+
+    Route::get('/opi/export/karet', function (Request $request) {
+        $productions = Opi_M::with('mc', 'dt', 'kontrakm', 'kontrakd')
+            ->whereIn('status_opi', ['Proses','closed'])
+            // ->where('NoOPI', 'NOT LIKE', '%CANCEL%')
+            ->orderBy('updated_at', 'desc')
+            ->orderBy('NoOPI', 'desc');
+
+        if($request->search) {
+            $search = $request->search;
+
+            $productions->where(function($query) use ($search) {
+                $query->whereHas('kontrakm', function($q) use ($search) {
+                    $q->where('customer_name', 'LIKE', '%' . $search . '%')
+                      ->orWhere('poCustomer', 'LIKE', '%' . $search . '%')
+                      ->orWhere('kode', 'LIKE', '%' . $search . '%');
+                })
+                ->orWhere('NoOPI', 'LIKE', '%' . $search . '%')
+                ->orWhereHas('mc', function($q) use ($search) {
+                    $q->where('kode', 'LIKE', '%' . $search . '%')
+                      ->orWhere('namaBarang', 'LIKE', '%' . $search . '%');
+                });
+            });
+        }
+
+        if ($request->filled('warna')) {
+            $warna = $request->warna;
+            $productions->whereHas('mc.colorcombine', function($query) use ($warna) {
+                $query->where('nama', 'LIKE', '%' . $warna . '%');
+            });
+        }
+
+        if ($request->filled('date_start')) {
+            $productions->whereDate('updated_at', '>=', $request->date_start);
+        }
+
+        if ($request->filled('date_end')) {
+            $productions->whereDate('updated_at', '<=', $request->date_end);
+        }
+
+        $productions = $productions->get();
+
+        $fileName = 'opi_history';
+        if ($request->filled('date_start') || $request->filled('date_end')) {
+            $fileName .= '_' . ($request->date_start ?: 'start') . '_to_' . ($request->date_end ?: 'end');
+        }
+
+        return Excel::download(new OpiExport($productions), $fileName . '.xlsx');
+    })->name('opi.export.karet');
+
     Route::get('/admin/ppic/karet', 'MastercardController@get_mc_php')->name('ppic.karet');
     Route::get('/admin/ppic/test-php-relation', [MastercardController::class, 'test_php_relation'])->name('ppic.test_php');
     Route::post('/admin/ppic/sync-php', [MastercardController::class, 'sync_php_to_mysql'])->name('ppic.sync_php');
@@ -456,8 +582,15 @@ Route::middleware(['auth'])->group(function (){
     Route::post('/admin/plan/corr/store', 'CorrugatedController@store')->middleware(['auth'])->name('admin.corrplan.store');
     Route::get('/admin/plan/corr/{id}/edit', 'CorrugatedController@edit')->middleware(['auth'])->name('admin.corrplan.edit');
     Route::put('/admin/plan/corr/{id}', 'CorrugatedController@update')->middleware(['auth'])->name('admin.corrplan.update');
+    Route::get('/admin/plan/corr/detail/{detail}/material-requirement', 'CorrMaterialBookingController@index')->name('admin.corr.material.index');
+    Route::get('/admin/plan/corr/detail/{detail}/material-requirement/auto-select', 'CorrMaterialBookingController@autoSelectAll')->name('admin.corr.material.auto.all');
+    Route::post('/admin/plan/corr/detail/{detail}/material-requirement/book', 'CorrMaterialBookingController@bookAll')->name('admin.corr.material.book.all');
+    Route::get('/admin/plan/material-requirement/{requirement}/rolls', 'CorrMaterialBookingController@rolls')->name('admin.corr.material.rolls');
+    Route::get('/admin/plan/material-requirement/{requirement}/auto-select', 'CorrMaterialBookingController@autoSelect')->name('admin.corr.material.auto');
+    Route::post('/admin/plan/material-requirement/{requirement}/book', 'CorrMaterialBookingController@book')->name('admin.corr.material.book');
+    Route::patch('/admin/plan/material-booking/{booking}/release', 'CorrMaterialBookingController@release')->name('admin.corr.material.release');
 
-    
+
     Route::get('/admin/plan/conv', 'ConvController@index')->middleware(['auth'])->name('conv');
     Route::get('/admin/plan/conv/flexoacreate', 'ConvController@createFlexoA')->middleware(['auth'])->name('flexoa.create');
     Route::post('/admin/plan/conv/storenonprint', 'ConvController@storeNonPrinting')->middleware(['auth'])->name('conv.storenonprint');
@@ -510,20 +643,24 @@ Route::middleware(['auth'])->group(function (){
         // Route::get('admin/ppic/opi_approve_proses/{id}', [OpiPPICController::class, 'proses_approve'])->name('ppic.opi.proses_approve');
 
     // Accounting
-        // 
+        //
         Route::get('admin/acc/mod', [MarektingOrder::class, 'index_acc'])->name('acc.mod.index');
         Route::get('admin/acc/mod/approve/{kode}', [MarektingOrder::class, 'approve_by_acc'])->name('acc.mod.approve');
         Route::post('admin/acc/mod/tolak', [MarektingOrder::class, 'tolak_acc'])->name('acc.mod.disapprove');
         Route::get('admin/acc', [KontrakAccController::class, 'index'])->name('acc.kontrak.index');
         Route::get('admin/acc/kontrak', [KontrakAccController::class, 'json'])->name('acc.kontrak.json');
         Route::get('admin/acc/customer', [FinanceController::class, 'getCust'])->name('acc.cust');
-        Route::get('admin/acc/piutang', [FinanceController::class, 'get_piutang'])->name('acc.piutang');        
+        Route::get('admin/acc/piutang', [FinanceController::class, 'get_piutang'])->name('acc.piutang');
         Route::get('admin/acc/piutang/{cust}', [FinanceController::class, 'get_piutang_cust'])->name('acc.piutang.cust');
         Route::get('admin/acc/vendortt', [FinanceController::class, 'vendor_tt'])->name('acc.vendortt');
         Route::get('admin/acc/update_po', [FinanceController::class, 'update_po'])->name('acc.update_po');
         Route::get('admin/acc/opi', [FinanceController::class, 'approve_opi'])->name('acc.opi');
         Route::post('admin/acc/opi/approve/{id}', [FinanceController::class, 'approve_opi_action'])->name('acc.opi.approve');
         Route::post('admin/acc/opi/approve-bulk', [FinanceController::class, 'approve_opi_bulk'])->name('acc.opi.approve.bulk');
+
+        // Kas Kecil
+        Route::get('admin/acc/kaskecil', [KasKecilController::class, 'index'])->name('acc.kaskecil');
+        Route::get('admin/acc/kaskecil/export', [KasKecilController::class, 'export'])->name('acc.kaskecil.export');
 
     // Data
         Route::get('admin/data/sync', [CustomerController::class, 'syncronize'])->name('data.sync');
@@ -556,7 +693,7 @@ Route::middleware(['auth'])->group(function (){
             return response()->json($all_periode);
 
         })->name('periode');
-    
+
     // QC
         Route::get('admin/qc', 'QcController@index')->name('qc.index');
         Route::get('admin/qc/create', 'QcController@create')->name('qc.create');
@@ -577,6 +714,7 @@ Route::middleware(['auth'])->group(function (){
         Route::get('admin/getSupp', [BbmRollController::class, 'getSupp'])->name('get.supp');
 
         Route::get('admin/fb/bp', [BarangController::class, 'teknik'])->name('fb.list.bp');
+        Route::get('admin/fb/bp-sheet', [BarangController::class, 'bp_sheet'])->name('fb.list.bp_sheet');
         Route::post('admin/fb/bp/mutasi/', [BarangController::class, 'get_mutasi_bp'])->name('fb.bp.mutasi');
         Route::get('admin/fb/bp-lama', [BarangController::class, 'bp_lama'])->name('fb.list.bp_lama');
         Route::post('admin/fb/bp/mutasi-lama/', [BarangController::class, 'get_mutasi_bp_lama'])->name('fb.bp_lama.mutasi');
@@ -596,7 +734,7 @@ Route::middleware(['auth'])->group(function (){
         Route::put('admin/marketing/formpermintaan/update/{id}', [FormPermintaan::class, 'update'])->name('mkt.update.formpermintaan');
 
         Route::get('admin/marketing/plan_kirim', [OpiController::class, 'plan_kirim'])->name('mkt.plan.kirim');
-        
+
         Route::get('admin/marketing/getformmc', [FormMc::class, 'getListMc'])->name('mkt.get.formmc');
         Route::get('admin/marketing/formmc', [FormMc::class, 'list'])->name('mkt.list.formmc');
         Route::get('admin/marketing/formmc/add', [FormMc::class, 'add'])->name('mkt.add.formmc');
@@ -632,7 +770,7 @@ Route::middleware(['auth'])->group(function (){
         Route::get('admin/marketing/forecast_tonase/edit/{id}', [ForecastCustController::class, 'edit'])->name('forecast.tonase.edit');
         Route::put('admin/marketing/forecast_tonase/update/{id}', [ForecastCustController::class, 'update'])->name('forecast.tonase.update');
         Route::delete('admin/marketing/forecast_tonase/delete/{id}', [ForecastCustController::class, 'destroy'])->name('forecast.tonase.destroy');
-        
+
         // Import & Template
         Route::get('admin/marketing/forecast_tonase/import', [ForecastCustController::class, 'showImport'])->name('forecast.tonase.import.form');
         Route::post('admin/marketing/forecast_tonase/import', [ForecastCustController::class, 'import'])->name('forecast.tonase.import');
@@ -643,16 +781,17 @@ Route::middleware(['auth'])->group(function (){
         Route::get('finance/faktur', [FinanceController::class, 'index_faktur'])->name('finance.faktur');
         Route::get('finance/getfaktur/', [FinanceController::class, 'get_faktur'])->name('finance.getfaktur');
         Route::get('finance/faktur/print/{kode}', [FinanceController::class, 'print_faktur'])->name('finance.print.faktur');
-        
+
         Route::get('hrd/stationary', [StationaryController::class, 'getBarang'])->name('stationary.barang');
 
         Route::get('/getnotif', [NavbarController::class, 'getNotifOpenKontrak'])->name('notif.open');
+        Route::get('/getnotif/dt-approval', [NavbarController::class, 'getPendingDtApproval'])->name('notif.dt_approval');
         Route::get('/jobs', [NavbarController::class, 'index'])->name('job.index');
         Route::get('/jobs/create', [NavbarController::class, 'create'])->name('job.create');
         Route::post('/jobs/store', [NavbarController::class, 'store'])->name('job.store');
         Route::get('/jobs/action/{id}', [NavbarController::class, 'update'])->name('job.update');
 
-        
+
         Route::get('/persediaan', [BarangController::class, 'getPersediaan'])->name('persediaan.bj');
 
         Route::get('/nomer_opi', [SettingController::class, 'get_opi'])->name('nomer_opi');
@@ -667,31 +806,31 @@ Route::middleware(['auth'])->group(function (){
         Route::post('/inventory/import/inventory', 'InventoryController@importInventory')->name('inventory.import.inventory');
         Route::get('/inventory/import/inventory-template', 'InventoryController@downloadInventoryTemplate')->name('inventory.import.inventory.template');
         Route::resource('/inventory', 'InventoryController');
-        
+
         // Inventory Export
         Route::post('/inventory/export', 'InventoryController@export')->name('inventory.export');
-        
+
         Route::resource('/jenis-roll', 'JenisRollController');
         Route::resource('/lebar-roll', 'LebarRollController');
         Route::resource('/supplier-roll', 'SupplierRollController');
-        
+
         // Potongan Management
         Route::resource('/potongan', 'PotongController');
-        
+
         // BBK Roll Management
         Route::resource('/bbk-roll', 'BbkRollController');
         Route::get('/api/bbk-roll/generate-number', 'BbkRollController@generateBbkNumber')->name('bbk-roll.generate-number');
         Route::get('/api/bbk-roll/inventory/{id}/details', 'BbkRollController@getInventoryDetails')->name('bbk-roll.inventory.details');
-        
+
         // BBK Roll Group Operations
         Route::get('/bbk-roll/group/{bbkNumber}/show', 'BbkRollController@showGroup')->name('bbk-roll.show-group');
         Route::get('/bbk-roll/group/{bbkNumber}/edit', 'BbkRollController@editGroup')->name('bbk-roll.edit-group');
         Route::put('/bbk-roll/group/{bbkNumber}/update', 'BbkRollController@updateGroup')->name('bbk-roll.update-group');
         Route::delete('/bbk-roll/group/{bbkNumber}/destroy', 'BbkRollController@destroyGroup')->name('bbk-roll.destroy-group');
-        
+
         // BBK Roll Export
         Route::post('/bbk-roll/export', 'BbkRollController@export')->name('bbk-roll.export');
-        
+
         // BBK Roll Individual Item Operations
         Route::delete('/bbk-roll/delete-item/{bbkRollId}', 'BbkRollController@deleteItem')->name('bbk-roll.delete-item');
 
@@ -703,7 +842,7 @@ Route::middleware(['auth'])->group(function (){
             Route::put('/{id}', [FeedbackController::class, 'update'])->name('update');
             Route::get('/statistics', [FeedbackController::class, 'statistics'])->name('statistics');
         });
-        
+
         // Public feedback submission (can be accessed by any authenticated user)
         Route::post('/feedback/quick-submit', [FeedbackController::class, 'quickSubmit'])->name('admin.feedback.quick-submit');
 
@@ -722,20 +861,74 @@ Route::middleware(['auth'])->group(function (){
         Route::prefix('admin/report')->name('admin.report.')->group(function () {
             Route::get('deadstock/', 'ReportController@deadstock')->name('deadstock');
             Route::get('deadstock/export', 'ReportController@exportDeadstockExcel')->name('deadstock.export');
+            Route::get('opi/', 'ReportController@opi')->name('opi');
+            Route::get('opi/export', 'ReportController@exportOpiRealisasi')->name('opi.export');
+            Route::get('opi_export/', 'ReportController@opiExport')->name('opi_export');
+            Route::get('opi_export/download', 'ReportController@exportOpiData')->name('opi_export.download');
             Route::get('kapasitas/', 'ReportController@kapasitasGudang')->name('kapasitas');
             Route::get('in_out_bound/', 'ReportController@in_out_bound')->name('in_out_bound');
+            Route::get('surat_jalan/', 'ReportController@surat_jalan')->name('surat_jalan');
+            Route::get('surat_jalan/export', 'ReportController@exportSuratJalanExcel')->name('surat_jalan.export');
+            Route::get('finish_goods/', 'ReportController@finish_goods')->name('finish_goods');
+            Route::get('finish_goods/export', 'ReportController@export_fg')->name('finish_goods.export');
         });
 
-        
+
         Route::get('/company', [App\Http\Controllers\CompanyController::class, 'index'])->name('company.index');
         Route::post('/company/switch/{companyId}', [App\Http\Controllers\CompanyController::class, 'switchCompany'])->name('company.switch');
         Route::get('/company/info', [App\Http\Controllers\CompanyController::class, 'getCompanyInfo'])->name('company.info');
 
+        // Role & Permission Management (IT Admin only)
+        Route::resource('roles', 'RoleController');
+        Route::get('/users', 'UserRoleController@index')->name('users.index');
+        Route::get('/users/{user}/assign-role', 'UserRoleController@assignRole')->name('users.assign-role');
+        Route::put('/users/{user}/update-role', 'UserRoleController@updateRole')->name('users.update-role');
 
-        //Stellar 
+
+        //Stellar
 
         Route::get('/admin/stellar_bp', [BbmController::class, 'index'])->name('stellar.bp.index');
         Route::get('/admin/stellar_bp/export', [BbmController::class, 'export'])->name('stellar.bp.export');
-}); 
+
+        // Activity Tracking JSON endpoint
+        Route::get('/admin/tracking-json', function () {
+            $tracking_updates = \App\Models\Tracking::whereIn('tipe', ['Mastercard', 'Kontrak', 'OPI'])
+                ->orderBy('created_at', 'desc')->take(100)->get();
+            return response()->json($tracking_updates);
+        })->name('admin.tracking.json');
+
+        // Activity Tracking - View All (read-only)
+        Route::get('/admin/tracking', function (\Illuminate\Http\Request $request) {
+            $query = \App\Models\Tracking::orderBy('created_at', 'desc');
+
+            if ($request->filled('search')) {
+                $query->where('event', 'LIKE', '%' . $request->search . '%');
+            }
+
+            if ($request->filled('tipe')) {
+                $query->where('tipe', $request->tipe);
+            }
+            if ($request->filled('user')) {
+                $query->where('user', $request->user);
+            }
+            if ($request->filled('date_from')) {
+                $query->whereDate('created_at', '>=', $request->date_from);
+            }
+            if ($request->filled('date_to')) {
+                $query->whereDate('created_at', '<=', $request->date_to);
+            }
+
+            $trackings = $query->paginate(50);
+            $tipes = \App\Models\Tracking::select('tipe')->distinct()->whereNotNull('tipe')->orderBy('tipe')->pluck('tipe');
+            $users = \App\Models\Tracking::select('user')->distinct()->whereNotNull('user')->orderBy('user')->pluck('user');
+
+            return view('admin.tracking.index', compact('trackings', 'tipes', 'users'));
+        })->name('admin.tracking.index');
+
+        Route::name('iso.')->prefix('iso')->group(function () {
+            Route::get('/it', 'IsoController@index_it')->name('it');
+            Route::get('/it/prosedure-one', 'IsoController@prosedureOne')->name('it.prosedure-one');
+        });
+});
 
 require __DIR__ . '/auth.php';

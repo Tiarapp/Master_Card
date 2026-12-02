@@ -18,7 +18,7 @@
                 <hr>
                 @if ($errors->any())
                 <div class="alert alert-danger">
-                    <strong>Error!</strong> 
+                    <strong>Error!</strong>
                     <ul>
                         @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -26,7 +26,7 @@
                     </ul>
                 </div>
                 @endif
-                
+
                 <form action="{{ route('mkt.store.formpermintaan') }}" method="POST" class="inputSheet">
                     @csrf
                     <div class="row was-validated">
@@ -35,7 +35,7 @@
                                 <label>Tanggal</label>
                                 <div class="row">
                                     <div class="col-md-10">
-                                        <?php 
+                                        <?php
 
                                         ?>
                                         <input type="date" class="form-control txt_line" name="tanggal" id="tanggal" value="{{ date('Y-m-d') }}" readonly>
@@ -43,7 +43,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Pilih Tipe Box">
+                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Customer">
                             <div class="form-group">
                                 <label>Customer</label>
                                 <div class="row">
@@ -53,7 +53,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Flute">
+                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Barang">
                             <div class="form-group">
                                 <label>Barang</label>
                                 <div class="row">
@@ -63,7 +63,37 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Flute">
+                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Panjang">
+                            <div class="form-group">
+                                <label>Panjang</label>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <input type="text" class="form-control txt_line" name="panjang" id="panjang" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Lebar">
+                            <div class="form-group">
+                                <label>Lebar</label>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <input type="text" class="form-control txt_line" name="lebar" id="lebar" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Tinggi">
+                            <div class="form-group">
+                                <label>Tinggi</label>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <input type="text" class="form-control txt_line" name="tinggi" id="tinggi" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Keterangan">
                             <div class="form-group">
                                 <label>Keterangan</label>
                                 <div class="row">
@@ -96,9 +126,9 @@
                 </form>
             </div>
         </div>
-    </div>    
+    </div>
 </div>
-    
+
 @endsection
 
 <script type="text/javascript">

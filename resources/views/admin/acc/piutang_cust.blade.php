@@ -16,6 +16,13 @@
             {{-- <p><strong>No. Telepon:</strong> {{ $customer->TelpKantor }} </p> --}}
             <p><strong>Term of Payment:</strong> {{ $customer->WAKTUBAYAR }} </p>
             <p><strong>Limit Piutang:</strong> {{ number_format($customer->Plafond, 2, '.', ',') }} </p>
+            <p><strong>Total IDR OPI:</strong>
+                {{ number_format($idr_opi ?? 0, 2, '.', ',') }}
+                <button type="button" class="btn btn-sm btn-outline-primary ml-2 ms-2" title="Lihat detail OPI"
+                    data-toggle="modal" data-target="#opiModal" data-bs-toggle="modal" data-bs-target="#opiModal">
+                    <i class="fas fa-eye"></i> Detail
+                </button>
+            </p>
         </div>
     </div>
 
@@ -46,14 +53,14 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($piutang as $data)
+                    @foreach ($rows as $data)
                     <tr>
-                        <td>{{ date('Y-m-d', strtotime($data->Tanggal)) }}</td>
-                        <td>{{ $data->NoRef }}</td>
-                        <td>{{ $data->NoBukti }}</td>
-                        <td>{{ date('Y-m-d', strtotime($data->TglJT)) }}</td>
-                        <td>{{ number_format($data->TotalRp, 2, '.', ',') }}</td>
-                        <td>{{ number_format($data->TotalTerima, 2, '.', ',') }}</td>
+                        <td>{{ date('Y-m-d', strtotime($data->tanggal)) }}</td>
+                        <td>{{ $data->no_ref }}</td>
+                        <td>{{ $data->nomor }}</td>
+                        <td>{{ $data->jatuh_tempo ? date('Y-m-d', strtotime($data->jatuh_tempo)) : '-' }}</td>
+                        <td>{{ number_format($data->nilai, 2, '.', ',') }}</td>
+                        <td>{{ number_format($data->terima, 2, '.', ',') }}</td>
                         <td>{{ number_format($data->sisa_piutang, 2, '.', ',') }}</td>
                         <td>{{ $data->selisih_hari < 0 ? number_format($data->sisa_piutang, 2, '.', ',') : '-' }}</td>
                         <td>{{ ($data->selisih_hari >= 0 && $data->selisih_hari <= 15) ? number_format($data->sisa_piutang, 2, '.', ',') : '-' }}</td>
@@ -71,42 +78,90 @@
                     <tr>
                         <th colspan="4" style="text-align:left">TOTAL</th>
                         <th>
-                            {{ number_format($piutang->sum('TotalRp'), 2, '.', ',') }}
+                            {{ number_format($rows->sum('nilai'), 2, '.', ',') }}
                         </th>
                         <th>
-                            {{ number_format($piutang->sum('TotalTerima'), 2, '.', ',') }}
+                            {{ number_format($rows->sum('terima'), 2, '.', ',') }}
                         </th>
                         <th>
-                            {{ number_format($piutang->sum('sisa_piutang'), 2, '.', ',') }}
+                            {{ number_format($rows->sum('sisa_piutang'), 2, '.', ',') }}
                         </th>
                         <th>
-                            {{ number_format($piutang->filter(fn($d) => $d->selisih_hari < 0)->sum('sisa_piutang'), 2, '.', ',') }}
+                            {{ number_format($rows->filter(fn($d) => $d->selisih_hari < 0)->sum('sisa_piutang'), 2, '.', ',') }}
                         </th>
                         <th>
-                            {{ number_format($piutang->filter(fn($d) => $d->selisih_hari >= 0 && $d->selisih_hari <= 15)->sum('sisa_piutang'), 2, '.', ',') }}
+                            {{ number_format($rows->filter(fn($d) => $d->selisih_hari >= 0 && $d->selisih_hari <= 15)->sum('sisa_piutang'), 2, '.', ',') }}
                         </th>
                         <th>
-                            {{ number_format($piutang->filter(fn($d) => $d->selisih_hari >= 16 && $d->selisih_hari <= 30)->sum('sisa_piutang'), 2, '.', ',') }}
+                            {{ number_format($rows->filter(fn($d) => $d->selisih_hari >= 16 && $d->selisih_hari <= 30)->sum('sisa_piutang'), 2, '.', ',') }}
                         </th>
                         <th>
-                            {{ number_format($piutang->filter(fn($d) => $d->selisih_hari >= 31 && $d->selisih_hari <= 45)->sum('sisa_piutang'), 2, '.', ',') }}
+                            {{ number_format($rows->filter(fn($d) => $d->selisih_hari >= 31 && $d->selisih_hari <= 45)->sum('sisa_piutang'), 2, '.', ',') }}
                         </th>
                         <th>
-                            {{ number_format($piutang->filter(fn($d) => $d->selisih_hari >= 46 && $d->selisih_hari <= 60)->sum('sisa_piutang'), 2, '.', ',') }}
+                            {{ number_format($rows->filter(fn($d) => $d->selisih_hari >= 46 && $d->selisih_hari <= 60)->sum('sisa_piutang'), 2, '.', ',') }}
                         </th>
                         <th>
-                            {{ number_format($piutang->filter(fn($d) => $d->selisih_hari >= 61 && $d->selisih_hari <= 90)->sum('sisa_piutang'), 2, '.', ',') }}
+                            {{ number_format($rows->filter(fn($d) => $d->selisih_hari >= 61 && $d->selisih_hari <= 90)->sum('sisa_piutang'), 2, '.', ',') }}
                         </th>
                         <th>
-                            {{ number_format($piutang->filter(fn($d) => $d->selisih_hari >= 91 && $d->selisih_hari <= 120)->sum('sisa_piutang'), 2, '.', ',') }}
+                            {{ number_format($rows->filter(fn($d) => $d->selisih_hari >= 91 && $d->selisih_hari <= 120)->sum('sisa_piutang'), 2, '.', ',') }}
                         </th>
                         <th>
-                            {{ number_format($piutang->filter(fn($d) => $d->selisih_hari >= 121)->sum('sisa_piutang'), 2, '.', ',') }}
+                            {{ number_format($rows->filter(fn($d) => $d->selisih_hari >= 121)->sum('sisa_piutang'), 2, '.', ',') }}
                         </th>
                         <th></th>
                     </tr>
                 </tfoot>
             </table>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="opiModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detail OPI Proses - {{ $customer->Nama }}</h5>
+                <button type="button" class="close btn-close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <table class="table table-bordered table-sm">
+                    <thead>
+                        <tr>
+                            <th>No. OPI</th>
+                            <th>No. Kontrak</th>
+                            <th>Barang</th>
+                            <th class="text-right">Jumlah Order</th>
+                            <th class="text-right">Terkirim</th>
+                            <th class="text-right">Sisa Pcs</th>
+                            <th class="text-right">Harga/Pcs</th>
+                            <th class="text-right">Total IDR</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($opiDetails as $opi)
+                        <tr>
+                            <td>{{ $opi->NoOPI }}</td>
+                            <td>{{ $opi->kode_kontrak }}</td>
+                            <td>{{ $opi->namaBarang }}</td>
+                            <td class="text-right">{{ number_format($opi->jumlahOrder ?? 0) }}</td>
+                            <td class="text-right">{{ number_format($opi->pcsDt ?? 0) }}</td>
+                            <td class="text-right">{{ number_format($opi->sisa_pcs) }}</td>
+                            <td class="text-right">{{ number_format($opi->harga_pcs ?? 0, 2, '.', ',') }}</td>
+                            <td class="text-right">{{ number_format($opi->total_idr, 2, '.', ',') }}</td>
+                        </tr>
+                        @empty
+                        <tr><td colspan="8" class="text-center">Tidak ada OPI berstatus Proses</td></tr>
+                        @endforelse
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th colspan="7">TOTAL</th>
+                            <th class="text-right">{{ number_format($opiDetails->sum('total_idr'), 2, '.', ',') }}</th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
         </div>
     </div>
 </div>

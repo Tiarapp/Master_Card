@@ -18,7 +18,7 @@
                 <hr>
                 @if ($errors->any())
                 <div class="alert alert-danger">
-                    <strong>Error!</strong> 
+                    <strong>Error!</strong>
                     <ul>
                         @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -26,7 +26,7 @@
                     </ul>
                 </div>
                 @endif
-                
+
                 <form action="{{ route('mkt.update.formpermintaan', $memo->id) }}" method="POST" class="inputSheet">
                     @csrf
                     @method('PUT')
@@ -61,6 +61,36 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Panjang">
+                            <div class="form-group">
+                                <label>Panjang</label>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <input type="text" class="form-control txt_line" name="panjang" id="panjang" value="{{ old('panjang', $memo->panjang) }}">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Lebar">
+                            <div class="form-group">
+                                <label>Lebar</label>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <input type="text" class="form-control txt_line" name="lebar" id="lebar" value="{{ old('lebar', $memo->lebar) }}">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Tinggi">
+                            <div class="form-group">
+                                <label>Tinggi</label>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <input type="text" class="form-control txt_line" name="tinggi" id="tinggi" value="{{ old('tinggi', $memo->tinggi) }}">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <div class="col-md-12" data-toggle="tooltip" data-placement="right" title="Input Flute">
                             <div class="form-group">
                                 <label>Keterangan</label>
@@ -91,9 +121,9 @@
                 </form>
             </div>
         </div>
-    </div>    
+    </div>
 </div>
-    
+
 @endsection
 
 <script type="text/javascript">

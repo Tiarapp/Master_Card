@@ -34,16 +34,16 @@ class KontrakAccController extends Controller
         } else {
             return redirect('admin/ppic/opi')->with('success', "masukkan tanggal dengan benar!!!");
         }
-    }   
-    
+    }
+
     public function json(Request $request)
         {
 
             // dd($request->periode);
             $kontrak = Kontrak_M::where('kode', 'LIKE', '%'.$request->periode.'%')
                 ->where('status', '!=', 2)
-                ->get();           
-            
+                ->get();
+
             // dd($kontrak);
             $data = array();
             if (!empty($kontrak)) {
@@ -51,7 +51,7 @@ class KontrakAccController extends Controller
                 {
                     $nestedData['kode'] = $kontrak->kode;
                     $nestedData['tglKontrak'] = $kontrak->tglKontrak;
-                    $nestedData['pcsKontrak'] = $kontrak->kontrak_d->pcsKontrak;
+                    $nestedData['pcsKontrak'] = $kontrak->kontrak_d->pcsKontrak ?? 0;
                     $nestedData['cust'] = $kontrak->customer_name;
                     $nestedData['poCustomer'] = $kontrak->poCustomer;
                     $nestedData['top'] = $kontrak->top;
@@ -74,25 +74,25 @@ class KontrakAccController extends Controller
 
                     $nestedData['komisi'] = $komisi;
                     $nestedData['sales'] = $kontrak->sales;
-                    
+
                     $mc = Mastercard::find($kontrak->kontrak_d->mc_id);
 
                     // $nestedData['namaBarang'] = $mc->namaBarang;
-                    
+
                     $data[] = $nestedData;
                 }
             }
 
             // dd($data);
-            
+
             $json_data = array(
-                "draw"            => intval($request->input('draw')),  
-                // "recordsTotal"    => intval($totalData),  
-                // "recordsFiltered" => intval($totalFiltered), 
+                "draw"            => intval($request->input('draw')),
+                // "recordsTotal"    => intval($totalData),
+                // "recordsFiltered" => intval($totalFiltered),
                 "data"            => $data,
             );
-            
+
             // dd($json_data);
-            echo json_encode($json_data); 
+            echo json_encode($json_data);
         }
 }

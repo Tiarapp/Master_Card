@@ -13,6 +13,7 @@ class Mastercard extends Model
     protected $table = 'mc';
 
     protected $fillable = [
+        'parent_id',
         'kode',
         'revisi',
         'namaBarang',
@@ -54,6 +55,7 @@ class Mastercard extends Model
         'substanceProduksi_id',
         'bom_m_id',
         'box_id',
+        'fsc',
         'colorCombine_id',
         'createdBy',
         'customer',
@@ -65,6 +67,11 @@ class Mastercard extends Model
     public function colorcombine()
     {
         return $this->belongsTo(ColorCombine::class, 'colorCombine_id', 'id');
+    }
+
+    public function approvals()
+    {
+        return $this->hasMany(MastercardApproval::class, 'mastercard_id');
     }
 
     public function box()
@@ -83,11 +90,11 @@ class Mastercard extends Model
     }
 
     /**
-     * CATATAN: Relasi ke DetPHP tidak bisa menggunakan Eloquent relationship 
+     * CATATAN: Relasi ke DetPHP tidak bisa menggunakan Eloquent relationship
      * karena berada di database yang berbeda (firebird2 vs default)
      * Gunakan method manual untuk mendapatkan data PHP
      */
-    
+
     /**
      * Mendapatkan data PHP dari database firebird2 berdasarkan kodeBarang
      */
