@@ -81,6 +81,9 @@
                   <a href="{{ route('admin.corrplan.import') }}" class="btn btn-info">
                     <i class="fas fa-file-pdf"></i> Import PDF
                   </a>
+                  <a href="{{ route('admin.corrplan.produksi-aktif') }}" class="btn btn-warning">
+                    <i class="fas fa-industry"></i> Produksi Aktif
+                  </a>
                   <a href="{{ route('admin.corrplan.create') }}" class="btn btn-success">
                     <i class="fas fa-plus"></i> Tambah Baru
                   </a>

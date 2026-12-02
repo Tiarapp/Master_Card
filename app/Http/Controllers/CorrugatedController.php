@@ -7,6 +7,7 @@ use App\Models\CorrDetail;
 use App\Models\Opi_M;
 use App\Services\CorrMaterialBookingService;
 use App\Services\CorrPlanPdfParser;
+use App\Models\HasilCorrPalet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
