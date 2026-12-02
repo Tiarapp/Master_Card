@@ -851,4 +851,112 @@ class CorrugatedController extends Controller
             ], 500);
         }
     }
+
+    public function produksiAktif(Request $request)
+    {
+        $today = $request->input('tanggal', now()->format('Y-m-d'));
+        $shift = $request->input('shift', 'A');
+
+        $masters = CorrMaster::with(['details.opi', 'details.hasilPalet'])
+            ->where('tanggal_produksi', $today)
+            ->where('shift', $shift)
+            ->orderBy('kode_corr')
+            ->get();
+
+        $data = $masters->map(function ($master) {
+            return [
+                'id' => $master->id,
+                'kode_corr' => $master->kode_corr,
+                'tanggal' => $master->tanggal_produksi->format('d/m/Y'),
+                'shift' => $master->shift,
+                'revisi' => $master->revisi,
+                'details' => $master->details->map(function ($detail) {
+                    $hasilCount = $detail->hasilPalet->count();
+                    return [
+                        'id' => $detail->id,
+                        'opi_no' => optional($detail->opi)->NoOPI,
+                        'order' => $detail->order_qty,
+                        'paletCount' => $hasilCount,
+                        'status' => $hasilCount === 0 ? 'Belum dimulai' : ($detail->hasilPalet->where('status', 'Selesai')->count() === $hasilCount ? 'Selesai' : 'Proses'),
+                    ];
+                })->all(),
+                'totalDetail' => $master->details->count(),
+            ];
+        })->all();
+
+        return response()->json(['success' => true, 'data' => $data]);
+    }
+
+    public function inputHasilForm($detailId)
+    {
+        $detail = CorrDetail::with('opi', 'corrMaster', 'hasilPalet')
+            ->findOrFail($detailId);
+
+        return view('admin.plan.corr.hasil-input', compact('detail'));
+    }
+
+    public function simpanHasilPalet(Request $request, $detailId)
+    {
+        $request->validate([
+            'palets' => 'required|array|min:1',
+            'palets.*.nomor' => 'required|integer|min:1',
+            'palets.*.tonase' => 'required|integer|min:0',
+            'palets.*.lebar' => 'nullable|integer',
+            'palets.*.tinggi' => 'nullable|integer',
+            'palets.*.status' => 'required|in:Proses,Selesai',
+            'palets.*.keterangan' => 'nullable|string|max:500',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $detail = CorrDetail::lockForUpdate()->findOrFail($detailId);
+            $existing = $detail->hasilPalet->keyBy('nomor_palet');
+
+            foreach ($request->input('palets') as $palet) {
+                $nomor = $palet['nomor'];
+                $hasilPalet = $existing->get($nomor);
+
+                if ($hasilPalet) {
+                    $hasilPalet->update([
+                        'tonase' => $palet['tonase'],
+                        'lebar' => $palet['lebar'] ?? null,
+                        'tinggi' => $palet['tinggi'] ?? null,
+                        'status' => $palet['status'],
+                        'keterangan' => $palet['keterangan'] ?? '',
+                        'updated_by' => Auth::id(),
+                    ]);
+                } else {
+                    HasilCorrPalet::create([
+                        'corr_detail_id' => $detailId,
+                        'nomor_palet' => $nomor,
+                        'tonase' => $palet['tonase'],
+                        'lebar' => $palet['lebar'] ?? null,
+                        'tinggi' => $palet['tinggi'] ?? null,
+                        'status' => $palet['status'],
+                        'keterangan' => $palet['keterangan'] ?? '',
+                        'created_by' => Auth::id(),
+                    ]);
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Hasil produksi palet berhasil disimpan',
+                'data' => [
+                    'detail_id' => $detailId,
+                    'opi_no' => optional($detail->opi)->NoOPI,
+                ]
+            ]);
+        } catch (\Exception $e) {
+            DB::rollback();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menyimpan hasil produksi: ' . $e->getMessage()
+            ], 500);
+        }
+    }
 }
