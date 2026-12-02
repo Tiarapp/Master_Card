@@ -107,7 +107,259 @@ class CorrugatedController extends Controller
         }
         unset($row);
 
+        $parsed['plans'] = $this->matchExistingPlans($parsed);
+
         return response()->json(['success' => true, 'data' => $parsed]);
+    }
+
+    private const REVISE_FIELDS = [
+        'urutan' => 'Urutan',
+        'sheet_p' => 'Sheet P',
+        'sheet_l' => 'Sheet L',
+        'order_qty' => 'Order',
+        'out_flx' => 'Out Flexo',
+        'plan_plus' => 'Plan (+)',
+        'out_corr' => 'Out Corr',
+        'lebar_roll' => 'Lebar Roll',
+        'trim_waste' => 'Trim',
+        'cop_plus' => 'COP',
+        'keterangan' => 'Keterangan',
+    ];
+
+    private const REVISE_LAYERS = ['atas' => 1, 'flute1' => 2, 'tengah' => 3, 'flute2' => 4, 'bawah' => 5];
+
+    /**
+     * Atribut CorrDetail dari satu baris hasil parse PDF.
+     */
+    private function detailAttributes(array $r): array
+    {
+        $attrs = [
+            'opi_id' => $r['opi_id'],
+            'mc_id' => $r['mc_id'] ?? null,
+            'urutan' => (int) ($r['no'] ?? 0),
+            'sheet_p' => (int) ($r['sheet_p'] ?? 0),
+            'sheet_l' => (int) ($r['sheet_l'] ?? 0),
+            'order_qty' => (int) ($r['order_qty'] ?? 0),
+            'out_corr' => (int) ($r['out_corr'] ?? 0),
+            'out_flx' => (int) ($r['out_flx'] ?? 0),
+            'plan_plus' => (int) ($r['plan_plus'] ?? 0),
+            'plan_min' => (int) ($r['order_qty'] ?? 0),
+            'lebar_roll' => (int) ($r['lebar_roll'] ?? 0),
+            'trim_waste' => (int) ($r['trim_waste'] ?? 0),
+            'cop_plus' => (int) ($r['cop_plus'] ?? 0),
+            'keterangan' => (string) ($r['keterangan'] ?? ''),
+        ];
+
+        $rm = 0;
+        foreach (self::REVISE_LAYERS as $key => $n) {
+            $layer = $r['layers'][$key] ?? [];
+            $attrs["jenis_kertas{$n}"] = (string) ($layer['jenis'] ?? '');
+            $attrs["gram_kertas{$n}"] = (int) ($layer['gram'] ?? 0);
+            $attrs["kebutuhan_kertas{$n}"] = (int) ($layer['kebutuhan'] ?? 0);
+            $rm += floatval($layer['kebutuhan'] ?? 0);
+        }
+
+        $attrs['rm_total'] = $rm;
+        $attrs['kg_total'] = floatval($r['order_qty'] ?? 0) * floatval($r['berat_per_pcs'] ?? 0);
+
+        return $attrs;
+    }
+
+    private function detailChanges(CorrDetail $detail, array $attrs): array
+    {
+        $labels = self::REVISE_FIELDS;
+        foreach (self::REVISE_LAYERS as $n) {
+            $labels["jenis_kertas{$n}"] = "Kertas {$n}";
+            $labels["gram_kertas{$n}"] = "Gram {$n}";
+            $labels["kebutuhan_kertas{$n}"] = "Kebutuhan {$n}";
+        }
+
+        $changes = [];
+        foreach ($labels as $field => $label) {
+            $old = $detail->{$field};
+            $new = $attrs[$field];
+            $same = is_int($new) ? (int) $old === $new : trim((string) $old) === trim((string) $new);
+            if (! $same) {
+                $changes[] = ['field' => $label, 'old' => $old, 'new' => $new];
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Detail yang sudah punya booking roll aktif dianggap sudah berjalan.
+     */
+    private function lockedDetailIds(array $detailIds): array
+    {
+        if (! $detailIds) {
+            return [];
+        }
+
+        return DB::table('corr_material_bookings as b')
+            ->join('corr_material_requirements as r', 'r.id', '=', 'b.corr_material_requirement_id')
+            ->whereIn('r.corr_detail_id', $detailIds)
+            ->where('b.status', 'BOOKED')
+            ->distinct()
+            ->pluck('r.corr_detail_id')
+            ->map(function ($id) {
+                return (int) $id;
+            })
+            ->all();
+    }
+
+    private function matchExistingPlans(array &$parsed): array
+    {
+        if (empty($parsed['tanggal'])) {
+            return [];
+        }
+
+        $masters = CorrMaster::with('details.opi')
+            ->where('tanggal_produksi', $parsed['tanggal'])
+            ->orderBy('shift')
+            ->orderBy('id')
+            ->get();
+
+        $locked = $this->lockedDetailIds($masters->flatMap->details->pluck('id')->all());
+        $plans = [];
+
+        foreach ($masters as $master) {
+            $details = $master->details->groupBy('opi_id');
+            $matchedIds = [];
+
+            foreach ($parsed['rows'] as $i => $row) {
+                if (empty($row['opi_id'])) {
+                    continue;
+                }
+                $detail = optional($details->get($row['opi_id']))->first(function ($d) use ($matchedIds) {
+                    return ! in_array($d->id, $matchedIds, true);
+                });
+                if (! $detail) {
+                    $parsed['rows'][$i]['matches'][$master->id] = ['state' => 'new'];
+                    continue;
+                }
+
+                $matchedIds[] = $detail->id;
+                $changes = $this->detailChanges($detail, $this->detailAttributes($row));
+                $isLocked = in_array($detail->id, $locked, true);
+                $parsed['rows'][$i]['matches'][$master->id] = [
+                    'state' => $isLocked ? 'locked' : ($changes ? 'changed' : 'same'),
+                    'detail_id' => $detail->id,
+                    'changes' => $changes,
+                ];
+            }
+
+            $plans[] = [
+                'id' => $master->id,
+                'kode_corr' => $master->kode_corr,
+                'shift' => $master->shift,
+                'revisi' => $master->revisi,
+                'missing' => $master->details->reject(function ($d) use ($matchedIds) {
+                    return in_array($d->id, $matchedIds, true);
+                })->map(function ($d) use ($locked) {
+                    return [
+                        'detail_id' => $d->id,
+                        'opi_no' => optional($d->opi)->NoOPI,
+                        'order_qty' => $d->order_qty,
+                        'locked' => in_array($d->id, $locked, true),
+                    ];
+                })->values()->all(),
+            ];
+        }
+
+        return $plans;
+    }
+
+    public function importRevise(Request $request, $id)
+    {
+        $request->validate([
+            'rows' => 'present|array',
+            'rows.*.opi_id' => 'required|integer',
+            'rows.*.detail_id' => 'nullable|integer',
+            'remove_detail_ids' => 'nullable|array',
+            'remove_detail_ids.*' => 'integer',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $master = CorrMaster::lockForUpdate()->findOrFail($id);
+            $details = $master->details()->get()->keyBy('id');
+            $locked = $this->lockedDetailIds($details->keys()->all());
+            $service = app(CorrMaterialBookingService::class);
+            $result = ['created' => 0, 'updated' => 0, 'removed' => 0, 'skipped_locked' => 0];
+
+            foreach ($request->input('remove_detail_ids', []) as $detailId) {
+                $detail = $details->get($detailId);
+                if (! $detail) {
+                    continue;
+                }
+                if (in_array($detail->id, $locked, true)) {
+                    $result['skipped_locked']++;
+                    continue;
+                }
+                $this->adjustOpiOs($detail->opi_id, -$detail->order_qty);
+                $detail->delete();
+                $details->forget($detailId);
+                $result['removed']++;
+            }
+
+            foreach ($request->input('rows') as $row) {
+                $attrs = $this->detailAttributes($row);
+                $detail = ! empty($row['detail_id']) ? $details->get($row['detail_id']) : null;
+
+                if ($detail) {
+                    if (in_array($detail->id, $locked, true)) {
+                        $result['skipped_locked']++;
+                        continue;
+                    }
+                    $delta = $attrs['order_qty'] - (int) $detail->order_qty;
+                    $detail->update($attrs);
+                    $service->syncRequirements($detail->fresh());
+                    $this->adjustOpiOs($detail->opi_id, $delta);
+                    $result['updated']++;
+                } else {
+                    $detail = CorrDetail::create($attrs + ['corr_master_id' => $master->id]);
+                    $service->syncRequirements($detail);
+                    $this->adjustOpiOs($detail->opi_id, $attrs['order_qty']);
+                    $result['created']++;
+                }
+            }
+
+            $all = $master->details()->get();
+            $master->update([
+                'revisi' => $master->revisi + 1,
+                'total_rm' => $all->sum('rm_total'),
+                'total_kg' => $all->sum('kg_total'),
+                'updated_by' => Auth::id(),
+            ]);
+
+            DB::commit();
+
+            return response()->json(['success' => true, 'data' => $result + [
+                'kode_corr' => $master->kode_corr,
+                'revisi' => $master->revisi,
+            ]]);
+        } catch (\Exception $e) {
+            DB::rollback();
+
+            return response()->json(['success' => false, 'message' => 'Gagal merevisi planning: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Positif = qty ter-plan bertambah (os_corr berkurang), negatif = dikembalikan.
+     */
+    private function adjustOpiOs($opiId, int $plannedDelta): void
+    {
+        $opi = Opi_M::find($opiId);
+        if (! $opi || $plannedDelta === 0) {
+            return;
+        }
+
+        $opi->os_corr = max(0, (int) ($opi->os_corr ?? 0) - $plannedDelta);
+        $opi->plan_corr = $opi->os_corr <= 0;
+        $opi->save();
     }
 
     public function store(Request $request)

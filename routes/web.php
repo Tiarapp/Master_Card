@@ -581,6 +581,7 @@ Route::middleware(['auth'])->group(function (){
     Route::get('/admin/plan/create', 'CorrugatedController@create')->middleware(['auth'])->name('admin.corrplan.create');
     Route::get('/admin/plan/corr/import', 'CorrugatedController@importForm')->middleware(['auth'])->name('admin.corrplan.import');
     Route::post('/admin/plan/corr/import/preview', 'CorrugatedController@importPreview')->middleware(['auth'])->name('admin.corrplan.import.preview');
+    Route::post('/admin/plan/corr/{id}/import-revise', 'CorrugatedController@importRevise')->middleware(['auth'])->name('admin.corrplan.import.revise');
     Route::post('/admin/plan/corr/store', 'CorrugatedController@store')->middleware(['auth'])->name('admin.corrplan.store');
     Route::get('/admin/plan/corr/{id}/edit', 'CorrugatedController@edit')->middleware(['auth'])->name('admin.corrplan.edit');
     Route::put('/admin/plan/corr/{id}', 'CorrugatedController@update')->middleware(['auth'])->name('admin.corrplan.update');
