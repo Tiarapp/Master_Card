@@ -6,6 +6,7 @@ use App\Models\CorrMaster;
 use App\Models\CorrDetail;
 use App\Models\Opi_M;
 use App\Services\CorrMaterialBookingService;
+use App\Services\CorrPlanPdfParser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +49,54 @@ class CorrugatedController extends Controller
     {
         return view('admin.plan.corr.create');
 
+    }
+
+    public function importForm()
+    {
+        return view('admin.plan.corr.import');
+    }
+
+    public function importPreview(Request $request, CorrPlanPdfParser $parser)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:pdf|max:10240',
+        ], [
+            'file.required' => 'File PDF harus dipilih',
+            'file.mimes' => 'File harus berformat PDF',
+        ]);
+
+        try {
+            $parsed = $parser->parseFile($request->file('file')->getRealPath());
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        $opis = Opi_M::with('mc')
+            ->whereIn('NoOPI', array_unique(array_column($parsed['rows'], 'opi_no')))
+            ->get()
+            ->keyBy('NoOPI');
+
+        foreach ($parsed['rows'] as &$row) {
+            $opi = $opis->get($row['opi_no']);
+            $row['opi_id'] = $opi->id ?? null;
+            $row['mc_id'] = $opi->mc_id ?? null;
+            $row['status'] = 'ok';
+            $row['status_text'] = 'Siap diimport';
+
+            if (! $opi) {
+                $row['status'] = 'error';
+                $row['status_text'] = 'OPI tidak ditemukan';
+            } elseif ($opi->plan_corr) {
+                $row['status'] = 'warning';
+                $row['status_text'] = 'OPI sudah pernah di-plan';
+            } elseif ($opi->mc && strcasecmp(trim($opi->mc->kode), $row['mc_kode']) !== 0) {
+                $row['status'] = 'warning';
+                $row['status_text'] = 'No. MC di sistem: ' . $opi->mc->kode;
+            }
+        }
+        unset($row);
+
+        return response()->json(['success' => true, 'data' => $parsed]);
     }
 
     public function store(Request $request)

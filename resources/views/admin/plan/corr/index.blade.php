@@ -78,6 +78,9 @@
                   <a href="{{ route('admin.corrplan.index') }}" class="btn btn-secondary">
                     <i class="fas fa-refresh"></i> Reset
                   </a>
+                  <a href="{{ route('admin.corrplan.import') }}" class="btn btn-info">
+                    <i class="fas fa-file-pdf"></i> Import PDF
+                  </a>
                   <a href="{{ route('admin.corrplan.create') }}" class="btn btn-success">
                     <i class="fas fa-plus"></i> Tambah Baru
                   </a>
