@@ -48,6 +48,11 @@ class CorrDetail extends Model
         'waktu_selesai',
     ];
 
+    protected $casts = [
+        'waktu_mulai' => 'datetime',
+        'waktu_selesai' => 'datetime',
+    ];
+
     public function corrMaster()
     {
         return $this->belongsTo(CorrMaster::class, 'corr_master_id');
