@@ -29,6 +29,11 @@ class CorrPlanPdfParser
 
     public function parseFile(string $path): array
     {
+        // Standalone install resolved for PHP 7.4; the root composer.lock cannot be installed there.
+        if (! class_exists(Parser::class)) {
+            require_once dirname(__DIR__, 2) . '/third_party/pdfparser/vendor/autoload.php';
+        }
+
         try {
             $pdf = (new Parser())->parseFile($path);
             $pages = [];
