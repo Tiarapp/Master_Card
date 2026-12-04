@@ -42,7 +42,15 @@ class CorrDetail extends Model
         'kebutuhan_kertas5',
         'rm_total',
         'kg_total',
-        'keterangan'
+        'keterangan',
+        'status',
+        'waktu_mulai',
+        'waktu_selesai',
+    ];
+
+    protected $casts = [
+        'waktu_mulai' => 'datetime',
+        'waktu_selesai' => 'datetime',
     ];
 
     public function corrMaster()
@@ -60,5 +68,8 @@ class CorrDetail extends Model
         return $this->hasMany(CorrMaterialRequirement::class, 'corr_detail_id');
     }
 
-
+    public function hasilPalet()
+    {
+        return $this->hasMany(HasilCorrPalet::class, 'corr_detail_id');
+    }
 }

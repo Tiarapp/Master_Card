@@ -6,6 +6,8 @@ use App\Models\CorrMaster;
 use App\Models\CorrDetail;
 use App\Models\Opi_M;
 use App\Services\CorrMaterialBookingService;
+use App\Services\CorrPlanPdfParser;
+use App\Models\HasilCorrPalet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +50,317 @@ class CorrugatedController extends Controller
     {
         return view('admin.plan.corr.create');
 
+    }
+
+    public function importForm()
+    {
+        return view('admin.plan.corr.import');
+    }
+
+    private function mcLabel($mc): string
+    {
+        $kode = trim((string) $mc->kode);
+        $rev = strtoupper(trim((string) $mc->revisi));
+        $rev = preg_replace('/^R/', '', $rev);
+
+        return ($rev === '' || (int) $rev === 0 && ctype_digit($rev))
+            ? $kode
+            : $kode . '-R' . $rev;
+    }
+
+    public function importPreview(Request $request, CorrPlanPdfParser $parser)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:pdf|max:10240',
+        ], [
+            'file.required' => 'File PDF harus dipilih',
+            'file.mimes' => 'File harus berformat PDF',
+        ]);
+
+        try {
+            $parsed = $parser->parseFile($request->file('file')->getRealPath());
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        $opis = Opi_M::with('mc')
+            ->whereIn('NoOPI', array_unique(array_column($parsed['rows'], 'opi_no')))
+            ->get()
+            ->keyBy('NoOPI');
+
+        foreach ($parsed['rows'] as &$row) {
+            $opi = $opis->get($row['opi_no']);
+            $row['opi_id'] = $opi->id ?? null;
+            $row['mc_id'] = $opi->mc_id ?? null;
+            $row['status'] = 'ok';
+            $row['status_text'] = 'Siap diimport';
+
+            if (! $opi) {
+                $row['status'] = 'error';
+                $row['status_text'] = 'OPI tidak ditemukan';
+            } elseif ($opi->plan_corr) {
+                $row['status'] = 'warning';
+                $row['status_text'] = 'OPI sudah pernah di-plan';
+            } elseif ($opi->mc && strcasecmp($this->mcLabel($opi->mc), $row['mc_kode']) !== 0) {
+                $row['status'] = 'warning';
+                $row['status_text'] = 'No. MC di sistem: ' . $this->mcLabel($opi->mc);
+            }
+        }
+        unset($row);
+
+        $parsed['plans'] = $this->matchExistingPlans($parsed);
+
+        return response()->json(['success' => true, 'data' => $parsed]);
+    }
+
+    private const REVISE_FIELDS = [
+        'urutan' => 'Urutan',
+        'sheet_p' => 'Sheet P',
+        'sheet_l' => 'Sheet L',
+        'order_qty' => 'Order',
+        'out_flx' => 'Out Flexo',
+        'plan_plus' => 'Plan (+)',
+        'out_corr' => 'Out Corr',
+        'lebar_roll' => 'Lebar Roll',
+        'trim_waste' => 'Trim',
+        'cop_plus' => 'COP',
+        'keterangan' => 'Keterangan',
+    ];
+
+    private const REVISE_LAYERS = ['atas' => 1, 'flute1' => 2, 'tengah' => 3, 'flute2' => 4, 'bawah' => 5];
+
+    /**
+     * Atribut CorrDetail dari satu baris hasil parse PDF.
+     */
+    private function detailAttributes(array $r): array
+    {
+        $attrs = [
+            'opi_id' => $r['opi_id'],
+            'mc_id' => $r['mc_id'] ?? null,
+            'urutan' => (int) ($r['no'] ?? 0),
+            'sheet_p' => (int) ($r['sheet_p'] ?? 0),
+            'sheet_l' => (int) ($r['sheet_l'] ?? 0),
+            'order_qty' => (int) ($r['order_qty'] ?? 0),
+            'out_corr' => (int) ($r['out_corr'] ?? 0),
+            'out_flx' => (int) ($r['out_flx'] ?? 0),
+            'plan_plus' => (int) ($r['plan_plus'] ?? 0),
+            'plan_min' => (int) ($r['order_qty'] ?? 0),
+            'lebar_roll' => (int) ($r['lebar_roll'] ?? 0),
+            'trim_waste' => (int) ($r['trim_waste'] ?? 0),
+            'cop_plus' => (int) ($r['cop_plus'] ?? 0),
+            'keterangan' => (string) ($r['keterangan'] ?? ''),
+        ];
+
+        $rm = 0;
+        foreach (self::REVISE_LAYERS as $key => $n) {
+            $layer = $r['layers'][$key] ?? [];
+            $attrs["jenis_kertas{$n}"] = (string) ($layer['jenis'] ?? '');
+            $attrs["gram_kertas{$n}"] = (int) ($layer['gram'] ?? 0);
+            $attrs["kebutuhan_kertas{$n}"] = (int) ($layer['kebutuhan'] ?? 0);
+            $rm += floatval($layer['kebutuhan'] ?? 0);
+        }
+
+        $attrs['rm_total'] = $rm;
+        $attrs['kg_total'] = floatval($r['order_qty'] ?? 0) * floatval($r['berat_per_pcs'] ?? 0);
+
+        return $attrs;
+    }
+
+    private function detailChanges(CorrDetail $detail, array $attrs): array
+    {
+        $labels = self::REVISE_FIELDS;
+        foreach (self::REVISE_LAYERS as $n) {
+            $labels["jenis_kertas{$n}"] = "Kertas {$n}";
+            $labels["gram_kertas{$n}"] = "Gram {$n}";
+            $labels["kebutuhan_kertas{$n}"] = "Kebutuhan {$n}";
+        }
+
+        $changes = [];
+        foreach ($labels as $field => $label) {
+            $old = $detail->{$field};
+            $new = $attrs[$field];
+            $same = is_int($new) ? (int) $old === $new : trim((string) $old) === trim((string) $new);
+            if (! $same) {
+                $changes[] = ['field' => $label, 'old' => $old, 'new' => $new];
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Detail yang sudah punya booking roll aktif dianggap sudah berjalan.
+     */
+    private function lockedDetailIds(array $detailIds): array
+    {
+        if (! $detailIds) {
+            return [];
+        }
+
+        return DB::table('corr_material_bookings as b')
+            ->join('corr_material_requirements as r', 'r.id', '=', 'b.corr_material_requirement_id')
+            ->whereIn('r.corr_detail_id', $detailIds)
+            ->where('b.status', 'BOOKED')
+            ->distinct()
+            ->pluck('r.corr_detail_id')
+            ->map(function ($id) {
+                return (int) $id;
+            })
+            ->all();
+    }
+
+    private function matchExistingPlans(array &$parsed): array
+    {
+        if (empty($parsed['tanggal'])) {
+            return [];
+        }
+
+        $masters = CorrMaster::with('details.opi')
+            ->where('tanggal_produksi', $parsed['tanggal'])
+            ->orderBy('shift')
+            ->orderBy('id')
+            ->get();
+
+        $locked = $this->lockedDetailIds($masters->flatMap->details->pluck('id')->all());
+        $plans = [];
+
+        foreach ($masters as $master) {
+            $details = $master->details->groupBy('opi_id');
+            $matchedIds = [];
+
+            foreach ($parsed['rows'] as $i => $row) {
+                if (empty($row['opi_id'])) {
+                    continue;
+                }
+                $detail = optional($details->get($row['opi_id']))->first(function ($d) use ($matchedIds) {
+                    return ! in_array($d->id, $matchedIds, true);
+                });
+                if (! $detail) {
+                    $parsed['rows'][$i]['matches'][$master->id] = ['state' => 'new'];
+                    continue;
+                }
+
+                $matchedIds[] = $detail->id;
+                $changes = $this->detailChanges($detail, $this->detailAttributes($row));
+                $isLocked = in_array($detail->id, $locked, true);
+                $parsed['rows'][$i]['matches'][$master->id] = [
+                    'state' => $isLocked ? 'locked' : ($changes ? 'changed' : 'same'),
+                    'detail_id' => $detail->id,
+                    'changes' => $changes,
+                ];
+            }
+
+            $plans[] = [
+                'id' => $master->id,
+                'kode_corr' => $master->kode_corr,
+                'shift' => $master->shift,
+                'revisi' => $master->revisi,
+                'missing' => $master->details->reject(function ($d) use ($matchedIds) {
+                    return in_array($d->id, $matchedIds, true);
+                })->map(function ($d) use ($locked) {
+                    return [
+                        'detail_id' => $d->id,
+                        'opi_no' => optional($d->opi)->NoOPI,
+                        'order_qty' => $d->order_qty,
+                        'locked' => in_array($d->id, $locked, true),
+                    ];
+                })->values()->all(),
+            ];
+        }
+
+        return $plans;
+    }
+
+    public function importRevise(Request $request, $id)
+    {
+        $request->validate([
+            'rows' => 'present|array',
+            'rows.*.opi_id' => 'required|integer',
+            'rows.*.detail_id' => 'nullable|integer',
+            'remove_detail_ids' => 'nullable|array',
+            'remove_detail_ids.*' => 'integer',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $master = CorrMaster::lockForUpdate()->findOrFail($id);
+            $details = $master->details()->get()->keyBy('id');
+            $locked = $this->lockedDetailIds($details->keys()->all());
+            $service = app(CorrMaterialBookingService::class);
+            $result = ['created' => 0, 'updated' => 0, 'removed' => 0, 'skipped_locked' => 0];
+
+            foreach ($request->input('remove_detail_ids', []) as $detailId) {
+                $detail = $details->get($detailId);
+                if (! $detail) {
+                    continue;
+                }
+                if (in_array($detail->id, $locked, true)) {
+                    $result['skipped_locked']++;
+                    continue;
+                }
+                $this->adjustOpiOs($detail->opi_id, -$detail->order_qty);
+                $detail->delete();
+                $details->forget($detailId);
+                $result['removed']++;
+            }
+
+            foreach ($request->input('rows') as $row) {
+                $attrs = $this->detailAttributes($row);
+                $detail = ! empty($row['detail_id']) ? $details->get($row['detail_id']) : null;
+
+                if ($detail) {
+                    if (in_array($detail->id, $locked, true)) {
+                        $result['skipped_locked']++;
+                        continue;
+                    }
+                    $delta = $attrs['order_qty'] - (int) $detail->order_qty;
+                    $detail->update($attrs);
+                    $service->syncRequirements($detail->fresh());
+                    $this->adjustOpiOs($detail->opi_id, $delta);
+                    $result['updated']++;
+                } else {
+                    $detail = CorrDetail::create($attrs + ['corr_master_id' => $master->id]);
+                    $service->syncRequirements($detail);
+                    $this->adjustOpiOs($detail->opi_id, $attrs['order_qty']);
+                    $result['created']++;
+                }
+            }
+
+            $all = $master->details()->get();
+            $master->update([
+                'revisi' => $master->revisi + 1,
+                'total_rm' => $all->sum('rm_total'),
+                'total_kg' => $all->sum('kg_total'),
+                'updated_by' => Auth::id(),
+            ]);
+
+            DB::commit();
+
+            return response()->json(['success' => true, 'data' => $result + [
+                'kode_corr' => $master->kode_corr,
+                'revisi' => $master->revisi,
+            ]]);
+        } catch (\Exception $e) {
+            DB::rollback();
+
+            return response()->json(['success' => false, 'message' => 'Gagal merevisi planning: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Positif = qty ter-plan bertambah (os_corr berkurang), negatif = dikembalikan.
+     */
+    private function adjustOpiOs($opiId, int $plannedDelta): void
+    {
+        $opi = Opi_M::find($opiId);
+        if (! $opi || $plannedDelta === 0) {
+            return;
+        }
+
+        $opi->os_corr = max(0, (int) ($opi->os_corr ?? 0) - $plannedDelta);
+        $opi->plan_corr = $opi->os_corr <= 0;
+        $opi->save();
     }
 
     public function store(Request $request)
@@ -535,6 +848,187 @@ class CorrugatedController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal mengupdate planning corrugating: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function produksiAktifView()
+    {
+        return view('admin.plan.corr.produksi-aktif');
+    }
+
+    public function startOpi(Request $request, $detailId)
+    {
+        try {
+            $detail = CorrDetail::findOrFail($detailId);
+            
+            if ($detail->status === 'Proses') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'OPI sudah dimulai sebelumnya'
+                ]);
+            }
+
+            $detail->update([
+                'status' => 'Proses',
+                'waktu_mulai' => now(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'OPI berhasil dimulai',
+                'data' => [
+                    'status' => $detail->status,
+                    'waktu_mulai' => $detail->waktu_mulai->format('d/m/Y H:i:s'),
+                ]
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memulai OPI: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function finishOpi(Request $request, $detailId)
+    {
+        try {
+            $detail = CorrDetail::findOrFail($detailId);
+            
+            if ($detail->status === 'Selesai') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'OPI sudah selesai'
+                ]);
+            }
+
+            $detail->update([
+                'status' => 'Selesai',
+                'waktu_selesai' => now(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'OPI berhasil diselesaikan',
+                'data' => [
+                    'status' => $detail->status,
+                    'waktu_selesai' => $detail->waktu_selesai->format('d/m/Y H:i:s'),
+                ]
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menyelesaikan OPI: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function produksiAktif(Request $request)
+    {
+        $today = $request->input('tanggal', now()->format('Y-m-d'));
+        $shift = $request->input('shift', 'A');
+
+        $masters = CorrMaster::with(['details.opi', 'details.hasilPalet'])
+            ->where('tanggal_produksi', $today)
+            ->where('shift', $shift)
+            ->orderBy('kode_corr')
+            ->get();
+
+        $data = $masters->map(function ($master) {
+            return [
+                'id' => $master->id,
+                'kode_corr' => $master->kode_corr,
+                'tanggal' => $master->tanggal_produksi->format('d/m/Y'),
+                'shift' => $master->shift,
+                'revisi' => $master->revisi,
+                'details' => $master->details->map(function ($detail) {
+                    $hasilCount = $detail->hasilPalet->count();
+                    return [
+                        'id' => $detail->id,
+                        'opi_no' => optional($detail->opi)->NoOPI,
+                        'order' => $detail->order_qty,
+                        'paletCount' => $hasilCount,
+                        'detail_status' => $detail->status,
+                        'waktu_mulai' => $detail->waktu_mulai ? $detail->waktu_mulai->format('d/m/Y H:i:s') : null,
+                        'status' => $hasilCount === 0 && $detail->status === 'Pending' ? 'Belum dimulai' : ($detail->hasilPalet->where('status', 'Selesai')->count() === $hasilCount ? 'Selesai' : 'Proses'),
+                    ];
+                })->all(),
+                'totalDetail' => $master->details->count(),
+            ];
+        })->all();
+
+        return response()->json(['success' => true, 'data' => $data]);
+    }
+
+    public function inputHasilForm($detailId)
+    {
+        $detail = CorrDetail::with('opi', 'corrMaster', 'hasilPalet')
+            ->findOrFail($detailId);
+
+        return view('admin.plan.corr.hasil-input', compact('detail'));
+    }
+
+    public function simpanHasilPalet(Request $request, $detailId)
+    {
+        $request->validate([
+            'palets' => 'required|array|min:1',
+            'palets.*.nomor' => 'required|integer|min:1',
+            'palets.*.tonase' => 'required|integer|min:0',
+            'palets.*.lebar' => 'nullable|integer',
+            'palets.*.tinggi' => 'nullable|integer',
+            'palets.*.status' => 'required|in:Proses,Selesai',
+            'palets.*.keterangan' => 'nullable|string|max:500',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $detail = CorrDetail::lockForUpdate()->findOrFail($detailId);
+            $existing = $detail->hasilPalet->keyBy('nomor_palet');
+
+            foreach ($request->input('palets') as $palet) {
+                $nomor = $palet['nomor'];
+                $hasilPalet = $existing->get($nomor);
+
+                if ($hasilPalet) {
+                    $hasilPalet->update([
+                        'tonase' => $palet['tonase'],
+                        'lebar' => $palet['lebar'] ?? null,
+                        'tinggi' => $palet['tinggi'] ?? null,
+                        'status' => $palet['status'],
+                        'keterangan' => $palet['keterangan'] ?? '',
+                        'updated_by' => Auth::id(),
+                    ]);
+                } else {
+                    HasilCorrPalet::create([
+                        'corr_detail_id' => $detailId,
+                        'nomor_palet' => $nomor,
+                        'tonase' => $palet['tonase'],
+                        'lebar' => $palet['lebar'] ?? null,
+                        'tinggi' => $palet['tinggi'] ?? null,
+                        'status' => $palet['status'],
+                        'keterangan' => $palet['keterangan'] ?? '',
+                        'created_by' => Auth::id(),
+                    ]);
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Hasil produksi palet berhasil disimpan',
+                'data' => [
+                    'detail_id' => $detailId,
+                    'opi_no' => optional($detail->opi)->NoOPI,
+                ]
+            ]);
+        } catch (\Exception $e) {
+            DB::rollback();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menyimpan hasil produksi: ' . $e->getMessage()
             ], 500);
         }
     }

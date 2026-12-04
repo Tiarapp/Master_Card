@@ -579,7 +579,16 @@ Route::middleware(['auth'])->group(function (){
     //PLAN
     Route::get('/admin/plan/corr', 'CorrugatedController@index')->middleware(['auth'])->name('admin.corrplan.index');
     Route::get('/admin/plan/create', 'CorrugatedController@create')->middleware(['auth'])->name('admin.corrplan.create');
+    Route::get('/admin/plan/corr/import', 'CorrugatedController@importForm')->middleware(['auth'])->name('admin.corrplan.import');
+    Route::post('/admin/plan/corr/import/preview', 'CorrugatedController@importPreview')->middleware(['auth'])->name('admin.corrplan.import.preview');
     Route::post('/admin/plan/corr/store', 'CorrugatedController@store')->middleware(['auth'])->name('admin.corrplan.store');
+    Route::get('/admin/plan/corr/produksi-aktif', 'CorrugatedController@produksiAktifView')->middleware(['auth'])->name('admin.corrplan.produksi-aktif');
+    Route::get('/admin/plan/corr/api/produksi-aktif', 'CorrugatedController@produksiAktif')->middleware(['auth'])->name('admin.corrplan.api.produksi-aktif');
+    Route::post('/admin/plan/corr/{id}/import-revise', 'CorrugatedController@importRevise')->middleware(['auth'])->name('admin.corrplan.import.revise');
+    Route::post('/admin/plan/corr/{detailId}/start-opi', 'CorrugatedController@startOpi')->middleware(['auth'])->name('admin.corrplan.start-opi');
+    Route::post('/admin/plan/corr/{detailId}/finish-opi', 'CorrugatedController@finishOpi')->middleware(['auth'])->name('admin.corrplan.finish-opi');
+    Route::get('/admin/plan/corr/{detailId}/hasil-form', 'CorrugatedController@inputHasilForm')->middleware(['auth'])->name('admin.corrplan.hasil.form');
+    Route::post('/admin/plan/corr/{detailId}/hasil-palet', 'CorrugatedController@simpanHasilPalet')->middleware(['auth'])->name('admin.corrplan.hasil.palet');
     Route::get('/admin/plan/corr/{id}/edit', 'CorrugatedController@edit')->middleware(['auth'])->name('admin.corrplan.edit');
     Route::put('/admin/plan/corr/{id}', 'CorrugatedController@update')->middleware(['auth'])->name('admin.corrplan.update');
     Route::get('/admin/plan/corr/detail/{detail}/material-requirement', 'CorrMaterialBookingController@index')->name('admin.corr.material.index');
