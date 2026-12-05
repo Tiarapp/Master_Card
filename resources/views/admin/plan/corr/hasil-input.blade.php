@@ -42,8 +42,9 @@
                                     <tr>
                                         <th style="width: 80px">No. Palet</th>
                                         <th style="width: 100px">Tonase (Kg)</th>
-                                        <th style="width: 100px">Lebar (cm)</th>
                                         <th style="width: 100px">Tinggi (cm)</th>
+                                        <th style="width: 120px">PCS/20cm</th>
+                                        <th style="width: 100px">Lembar</th>
                                         <th style="width: 120px">Status</th>
                                         <th>Keterangan</th>
                                         <th style="width: 80px">Aksi</th>
@@ -81,13 +82,24 @@ $(function () {
     const detailId = {{ $detail->id }};
     const csrf = $('meta[name="csrf-token"]').attr('content');
     let paletCount = 0;
+    const kgTotal = {{ $detail->kg_total }};
+    const orderQty = {{ $detail->order_qty }};
+    const beratSheet = kgTotal / orderQty;
 
     function renderPalets() {
-        const $body = $('#paletBody').empty();
+        const $body = $('#paletBody');
         const palets = getFormData();
 
-        if (palets.length === 0) {
-            $body.append('<tr><td colspan="7" class="text-center text-muted">Belum ada palet. Klik "Tambah Palet" untuk menambahkan.</td></tr>');
+        // Jika kosong dan belum ada existing data, tampilkan pesan
+        if (palets.length === 0 && $body.find('tr').length === 0) {
+            $body.append('<tr><td colspan="8" class="text-center text-muted">Belum ada palet. Klik "Tambah Palet" untuk menambahkan.</td></tr>');
+            return;
+        }
+
+        // Jika sudah ada data, jangan render ulang - hanya binding event handler
+        if ($body.find('tr').length > 0) {
+            bindRemoveButtons();
+            bindCalculateFormulas();
             return;
         }
 
@@ -95,9 +107,10 @@ $(function () {
             const html = `
                 <tr data-index="${i}">
                     <td><input type="number" class="form-control form-control-sm" name="palets[${i}][nomor]" value="${palet.nomor}" min="1" required></td>
-                    <td><input type="number" class="form-control form-control-sm" name="palets[${i}][tonase]" value="${palet.tonase}" min="0" required></td>
-                    <td><input type="number" class="form-control form-control-sm" name="palets[${i}][lebar]" value="${palet.lebar || ''}"></td>
-                    <td><input type="number" class="form-control form-control-sm" name="palets[${i}][tinggi]" value="${palet.tinggi || ''}"></td>
+                    <td><input type="number" class="form-control form-control-sm input-tonase" name="palets[${i}][tonase]" value="${palet.tonase || ''}" min="0" readonly style="background-color: #f0f0f0;" step="0.01"></td>
+                    <td><input type="number" class="form-control form-control-sm input-tinggi" name="palets[${i}][tinggi]" value="${palet.tinggi || ''}"></td>
+                    <td><input type="number" class="form-control form-control-sm input-pcs-20cm" name="palets[${i}][pcs_20cm]" value="${palet.pcs_20cm || ''}" min="0" step="0.01"></td>
+                    <td><input type="number" class="form-control form-control-sm input-lembar" name="palets[${i}][lembar]" value="${palet.lembar || ''}" readonly style="background-color: #f0f0f0;" step="0.01"></td>
                     <td>
                         <select class="form-control form-control-sm" name="palets[${i}][status]">
                             <option value="Proses" ${palet.status === 'Proses' ? 'selected' : ''}>Proses</option>
@@ -116,6 +129,7 @@ $(function () {
         });
 
         bindRemoveButtons();
+        bindCalculateFormulas();
     }
 
     function getFormData() {
@@ -141,6 +155,27 @@ $(function () {
         return palets;
     }
 
+    function bindCalculateFormulas() {
+        // Remove previous handlers
+        $(document).off('input.calculate');
+        
+        // Bind with event namespace
+        $(document).on('input.calculate', '.input-tinggi, .input-pcs-20cm', function () {
+            const $row = $(this).closest('tr');
+            const tinggi = parseFloat($row.find('.input-tinggi').val()) || 0;
+            const pcs20cm = parseFloat($row.find('.input-pcs-20cm').val()) || 0;
+
+            if (tinggi > 0 && pcs20cm > 0) {
+                const lembar = (tinggi / 20) * pcs20cm;
+                const tonase = lembar * beratSheet;
+
+                $row.find('.input-lembar').val(lembar.toFixed(2));
+                $row.find('.input-tonase').val(tonase.toFixed(2));
+                console.log('Calculate: tinggi=' + tinggi + ', pcs=' + pcs20cm + ', lembar=' + lembar + ', tonase=' + tonase);
+            }
+        });
+    }
+
     function bindRemoveButtons() {
         $('.btn-remove-palet').off('click').on('click', function () {
             const index = $(this).data('index');
@@ -152,13 +187,21 @@ $(function () {
     $('#btnAddPalet').on('click', function () {
         paletCount++;
         const $body = $('#paletBody');
+        
+        // Hapus pesan "belum ada palet" jika ada
+        const emptyRow = $body.find('tr td[colspan="8"]');
+        if (emptyRow.length) {
+            $body.empty();
+        }
+        
         const index = $body.find('tr').length;
         const html = `
             <tr data-index="${index}">
                 <td><input type="number" class="form-control form-control-sm" name="palets[${index}][nomor]" value="${paletCount}" min="1" required></td>
-                <td><input type="number" class="form-control form-control-sm" name="palets[${index}][tonase]" value="" min="0" required></td>
-                <td><input type="number" class="form-control form-control-sm" name="palets[${index}][lebar]" value=""></td>
-                <td><input type="number" class="form-control form-control-sm" name="palets[${index}][tinggi]" value=""></td>
+                <td><input type="number" class="form-control form-control-sm input-tonase" name="palets[${index}][tonase]" value="" min="0" readonly style="background-color: #f0f0f0;" step="0.01"></td>
+                <td><input type="number" class="form-control form-control-sm input-tinggi" name="palets[${index}][tinggi]" value="" placeholder="cm"></td>
+                <td><input type="number" class="form-control form-control-sm input-pcs-20cm" name="palets[${index}][pcs_20cm]" value="" min="0" step="0.01" placeholder="pcs"></td>
+                <td><input type="number" class="form-control form-control-sm input-lembar" name="palets[${index}][lembar]" value="" readonly style="background-color: #f0f0f0;" step="0.01"></td>
                 <td>
                     <select class="form-control form-control-sm" name="palets[${index}][status]">
                         <option value="Proses" selected>Proses</option>
@@ -175,6 +218,7 @@ $(function () {
         `;
         $body.append(html);
         bindRemoveButtons();
+        bindCalculateFormulas();
     });
 
     $('#resultsForm').on('submit', function (e) {
@@ -187,7 +231,7 @@ $(function () {
         }
 
         const $btn = $('#btnSave').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Menyimpan...');
-        
+
         $.ajax({
             url: '{{ url("/admin/plan/corr") }}/' + detailId + '/hasil-palet',
             type: 'POST',
@@ -217,8 +261,9 @@ $(function () {
         return [
             'nomor' => $p->nomor_palet,
             'tonase' => $p->tonase,
-            'lebar' => $p->lebar,
             'tinggi' => $p->tinggi,
+            'pcs_20cm' => $p->pcs_20cm,
+            'lembar' => $p->lembar,
             'status' => $p->status,
             'keterangan' => $p->keterangan,
         ];
@@ -229,9 +274,10 @@ $(function () {
             const html = `
                 <tr data-index="${i}">
                     <td><input type="number" class="form-control form-control-sm" name="palets[${i}][nomor]" value="${palet.nomor}" min="1" required></td>
-                    <td><input type="number" class="form-control form-control-sm" name="palets[${i}][tonase]" value="${palet.tonase}" min="0" required></td>
-                    <td><input type="number" class="form-control form-control-sm" name="palets[${i}][lebar]" value="${palet.lebar || ''}"></td>
-                    <td><input type="number" class="form-control form-control-sm" name="palets[${i}][tinggi]" value="${palet.tinggi || ''}"></td>
+                    <td><input type="number" class="form-control form-control-sm input-tonase" name="palets[${i}][tonase]" value="${palet.tonase || ''}" min="0" readonly style="background-color: #f0f0f0;" step="0.01"></td>
+                    <td><input type="number" class="form-control form-control-sm input-tinggi" name="palets[${i}][tinggi]" value="${palet.tinggi || ''}"></td>
+                    <td><input type="number" class="form-control form-control-sm input-pcs-20cm" name="palets[${i}][pcs_20cm]" value="${palet.pcs_20cm || ''}" min="0" step="0.01"></td>
+                    <td><input type="number" class="form-control form-control-sm input-lembar" name="palets[${i}][lembar]" value="${palet.lembar || ''}" readonly style="background-color: #f0f0f0;" step="0.01"></td>
                     <td>
                         <select class="form-control form-control-sm" name="palets[${i}][status]">
                             <option value="Proses" ${palet.status === 'Proses' ? 'selected' : ''}>Proses</option>
@@ -250,9 +296,11 @@ $(function () {
             paletCount = Math.max(paletCount, palet.nomor);
         });
         bindRemoveButtons();
+        bindCalculateFormulas();
+    } else {
+        // Tampilkan pesan jika tidak ada data
+        $('#paletBody').append('<tr><td colspan="8" class="text-center text-muted">Belum ada palet. Klik "Tambah Palet" untuk menambahkan.</td></tr>');
     }
-
-    renderPalets();
 });
 </script>
 @endsection

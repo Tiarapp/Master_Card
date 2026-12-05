@@ -973,9 +973,10 @@ class CorrugatedController extends Controller
         $request->validate([
             'palets' => 'required|array|min:1',
             'palets.*.nomor' => 'required|integer|min:1',
-            'palets.*.tonase' => 'required|integer|min:0',
-            'palets.*.lebar' => 'nullable|integer',
+            'palets.*.tonase' => 'nullable|integer|min:0',
             'palets.*.tinggi' => 'nullable|integer',
+            'palets.*.pcs_20cm' => 'nullable|numeric|min:0',
+            'palets.*.lembar' => 'nullable|numeric|min:0',
             'palets.*.status' => 'required|in:Proses,Selesai',
             'palets.*.keterangan' => 'nullable|string|max:500',
         ]);
@@ -993,8 +994,9 @@ class CorrugatedController extends Controller
                 if ($hasilPalet) {
                     $hasilPalet->update([
                         'tonase' => $palet['tonase'],
-                        'lebar' => $palet['lebar'] ?? null,
                         'tinggi' => $palet['tinggi'] ?? null,
+                        'pcs_20cm' => $palet['pcs_20cm'] ?? null,
+                        'lembar' => $palet['lembar'] ?? null,
                         'status' => $palet['status'],
                         'keterangan' => $palet['keterangan'] ?? '',
                         'updated_by' => Auth::id(),
@@ -1004,8 +1006,9 @@ class CorrugatedController extends Controller
                         'corr_detail_id' => $detailId,
                         'nomor_palet' => $nomor,
                         'tonase' => $palet['tonase'],
-                        'lebar' => $palet['lebar'] ?? null,
                         'tinggi' => $palet['tinggi'] ?? null,
+                        'pcs_20cm' => $palet['pcs_20cm'] ?? null,
+                        'lembar' => $palet['lembar'] ?? null,
                         'status' => $palet['status'],
                         'keterangan' => $palet['keterangan'] ?? '',
                         'created_by' => Auth::id(),

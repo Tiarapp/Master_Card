@@ -330,6 +330,7 @@
                                                         <option value="OUP Warna, Kualitas, Nama & Proses">OUP Warna, Kualitas, Nama & Proses</option>
                                                         <option value="OUP Warna, Nama & Proses">OUP Warna, Nama & Proses</option>
                                                         <option value="OUP Flute, Kualitas, dan Warna">OUP Flute, Kualitas, dan Warna</option>
+                                                        <option value="OUP Flute, Kualitas, dan Koli">OUP Flute, Kualitas, dan Koli</option>
                                                     </select>
                                                 </div>
                                             </div>
