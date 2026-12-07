@@ -338,7 +338,7 @@ $(document).ready(function() {
         $('#generate-hargausd').val('');
         
         // Set form action
-        $('#generate-firebird-form').attr('action', '/mastercard/' + mastercardId + '/firebird-item');
+        $('#generate-firebird-form').attr('action', '/mastercard/' + mastercardId + '/generate-firebird');
     });
 
     @if($errors->any() && old('generate_mastercard_id'))
