@@ -10,7 +10,9 @@
 
   @include('admin.templates.partials._sidebar')
 
-  @yield('content')
+  <div class="content-wrapper">
+    @yield('content')
+  </div>
   
   {{-- @include('admin.templates.partials._footer') --}}
 
