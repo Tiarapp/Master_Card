@@ -517,19 +517,23 @@ class OpiController extends Controller
             'after'  => 'Status: Cancel',
         ]);
 
-        $opi->nama = $opi->nama."(CANCEL)";
-        $opi->NoOPI = $opi->NoOPI."(CANCEL)";
-        $opi->lastUpdatedBy = Auth::user()->name;
-        $opi->status_opi = "Cancel";
+        $newNama = $opi->nama."(CANCEL)";
+        $newNoOPI = $opi->NoOPI."(CANCEL)";
 
-        $kontrakd->pcsSisaKontrak = $kontrakd->pcsSisaKontrak + $opi->jumlahOrder ;
+        $kontrakd->pcsSisaKontrak = $kontrakd->pcsSisaKontrak + $opi->jumlahOrder;
 
-        $opi->jumlahOrder = 0;
+        // Update OPI tanpa mengubah updated_at - gunakan DB::table untuk memastikan timestamps tidak berubah
+        DB::table('opi_m')->where('id', $opi->id)->update([
+            'nama' => $newNama,
+            'NoOPI' => $newNoOPI,
+            'lastUpdatedBy' => Auth::user()->name,
+            'status_opi' => 'Cancel',
+            'jumlahOrder' => 0,
+        ]);
 
-        $opi->save();
         $kontrakd->save();
 
-        return redirect()->back()->with('success', 'OPI '.$opi->NoOPI.' sudah di cancel!!');
+        return redirect()->back()->with('success', 'OPI '.$newNoOPI.' sudah di cancel!!');
     }
 
     public function closed($id)
@@ -537,18 +541,13 @@ class OpiController extends Controller
         $opi = Opi_M::find($id);
         $kontrakd = Kontrak_D::find($opi->kontrak_d_id);
 
-        $opi->status_opi = "closed";
-        $opi->lastUpdatedBy = Auth::user()->name;
-        $opi->timestamps = false;
-
-        // $opi->jumlahOrder = 0;
-
-        $opi->save();
-        // $kontrakd->save();
+        // Update OPI tanpa mengubah updated_at - gunakan DB::table untuk memastikan timestamps tidak berubah
+        DB::table('opi_m')->where('id', $opi->id)->update([
+            'status_opi' => 'closed',
+            'lastUpdatedBy' => Auth::user()->name,
+        ]);
 
         return redirect()->back()->with('success', 'OPI '.$opi->NoOPI.' sudah di closed!!');
-
-
     }
 
     /**
@@ -612,11 +611,12 @@ class OpiController extends Controller
                 'keterangan'  => $opi->dt ? $opi->dt->keterangan : null,
             ]);
 
-            // Update OPI data
-            $opi->jumlahOrder = $request->jumlahOrder;
-            $opi->tglKirimDt = $request->tglKirimDt;
-            $opi->lastUpdatedBy = Auth::user()->name;
-            $opi->save();
+            // Update OPI data tanpa mengubah updated_at - gunakan DB::table untuk memastikan timestamps tidak berubah
+            DB::table('opi_m')->where('id', $id)->update([
+                'jumlahOrder' => $request->jumlahOrder,
+                'tglKirimDt' => $request->tglKirimDt,
+                'lastUpdatedBy' => Auth::user()->name,
+            ]);
 
             // Update DT data if exists
             if ($opi->dt_id && $opi->dt) {

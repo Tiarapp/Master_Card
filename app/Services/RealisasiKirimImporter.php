@@ -119,8 +119,12 @@ class RealisasiKirimImporter
         if ($opi->jumlahOrder <= $opi->pcsDt) {
             $opi->status_opi = 'closed';
         }
-        $opi->timestamps = false;
-        $opi->save();
+        
+        // Update OPI tanpa mengubah updated_at - gunakan DB::table untuk memastikan timestamps tidak berubah
+        DB::table('opi_m')->where('id', $opi->id)->update([
+            'pcsDt' => $opi->pcsDt,
+            'status_opi' => $opi->status_opi,
+        ]);
 
         $karet = Karet::where('mc_id', $detail->mc_id)->orderBy('id', 'desc')->lockForUpdate()->first();
         if ($karet) {
