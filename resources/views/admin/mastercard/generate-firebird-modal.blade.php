@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('generate-hargausd').value = '';
             
             // Set form action
-            form.action = '/mastercard/' + mastercardId + '/firebird-item';
+            form.action = '/mastercard/' + mastercardId + '/generate-firebird';
         });
     }
 });
