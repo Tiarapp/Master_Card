@@ -19,7 +19,7 @@ class MastercardFirebirdItemController extends Controller
 
         $weight = 'S';
         $koli = $mastercard->koli;
-        $tipemc = $mastercard->tipebox;
+        $tipemc = $mastercard->tipeBox;
         if ($tipemc == 'B1' || $tipemc == 'B1 Terbalik') {
             $tipemc = 'B';
         } else if ($tipemc == 'DC') {
@@ -97,9 +97,7 @@ class MastercardFirebirdItemController extends Controller
 
             DB::connection('firebird2')->insert(
                 'INSERT INTO "TBarangConv" ("KodeBrg", "NamaBrg", "Eceran", "Tujuan", "JenisProd", "Merk", "Design", "WeightSheet", "Packing", "WeightValue", "Warna", "Satuan", "IsiPerKarton", "BeratStandart", "HargaJualRp", "HargaJualUSD", "BeratCRT", "CustNick")
-                 VALUES (?, ?, ?, ?, ?, ?, ?,
-                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
-                    ?, ?, ?, ?,
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
                     CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
                     CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),

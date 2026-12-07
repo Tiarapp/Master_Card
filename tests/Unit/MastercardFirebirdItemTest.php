@@ -56,6 +56,9 @@ class MastercardFirebirdItemTest extends TestCase
             $table->increments('id');
             $table->string('kodeBarang')->nullable();
             $table->string('namaBarang');
+            foreach (['koli', 'tipeBox', 'flute', 'kode', 'revisi'] as $name) {
+                $table->string($name)->nullable();
+            }
         });
         $schema->create('roles', function (Blueprint $table) {
             $table->increments('id');
@@ -270,6 +273,48 @@ class MastercardFirebirdItemTest extends TestCase
             ->assertSessionHasErrors('generate');
         $this->assertSame(1, DB::table('TPersediaan')->count());
         $this->assertSame(1, DB::table('mastercard_firebird_generations')->count());
+    }
+
+    public function test_generate_keeps_weight_sheet_as_text_and_casts_only_numeric_values(): void
+    {
+        DB::table('roles')->insert(['id' => 1, 'slug' => 'mc-user']);
+        DB::table('permissions')->insert(['id' => 1, 'slug' => 'mastercard']);
+        DB::table('user_roles')->insert(['user_id' => 88007, 'role_id' => 1]);
+        DB::table('role_permissions')->insert(['role_id' => 1, 'permission_id' => 1]);
+        $user = new User(['name' => 'Operator']);
+        $user->id = 88007;
+        $connection = DB::connection('firebird2');
+        $connection->enableQueryLog();
+        $this->withoutMiddleware(\App\Http\Middleware\VerifyCsrfToken::class);
+
+        foreach ([
+            ['id' => 1, 'kodeBarang' => 'LBE.01.01.S20.12340.001', 'tipeBox' => 'B1', 'jenis' => 'B', 'weight' => 'S'],
+            ['id' => 2, 'kodeBarang' => 'LFE.01.01.W01.12350.001', 'tipeBox' => 'SINGLEFACE', 'jenis' => 'F', 'weight' => 'W'],
+        ] as $case) {
+            DB::table('mc')->insert([
+                'id' => $case['id'], 'kodeBarang' => $case['kodeBarang'], 'namaBarang' => 'Contoh Barang',
+                'tipeBox' => $case['tipeBox'], 'koli' => '20', 'flute' => 'BF', 'kode' => '1234', 'revisi' => '0',
+            ]);
+            $connection->flushQueryLog();
+            $this->actingAs($user)->from('/mastercard')->post(route('mastercard.generate_firebird', $case['id']),
+                $this->input() + ['confirmed_kode' => $case['kodeBarang'], 'confirmed_nama' => 'Contoh Barang'])
+                ->assertSessionHas('generate_success');
+
+            $insert = collect($connection->getQueryLog())->first(function ($query) {
+                return strpos($query['query'], 'INSERT INTO "TBarangConv"') === 0;
+            });
+            $this->assertNotNull($insert);
+            $this->assertStringContainsString('VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,', $insert['query']);
+            $this->assertSame(5, substr_count($insert['query'], "CAST(NULLIF(CAST(? AS VARCHAR(100)), '') AS DOUBLE PRECISION)"));
+            $this->assertSame($case['jenis'], $insert['bindings'][4]);
+            $this->assertSame($case['weight'], $insert['bindings'][7]);
+            $this->assertSame([5.0, 1.2, 10.0, 1.0, 6.0], array_slice($insert['bindings'], 12, 5));
+            $item = $connection->table('TBarangConv')->where('KodeBrg', $case['kodeBarang'])->first();
+            $this->assertSame($case['jenis'], $item->JenisProd);
+            $this->assertSame($case['weight'], $item->WeightSheet);
+            $this->assertEquals(1.2, $item->BeratStandart);
+            $this->assertEquals(6, $item->BeratCRT);
+        }
     }
 
     public function test_user_without_mastercard_permission_cannot_generate(): void
