@@ -63,6 +63,8 @@ class MastercardFirebirdItemController extends Controller
             $flute = '06';
         }
 
+        $golongan = $mastercard->tipeCust;
+
         $number = preg_replace('/\D/', '', $mastercard->kode);
         $rev = preg_replace('/\D/', '', $mastercard->revisi);
 
@@ -121,7 +123,7 @@ class MastercardFirebirdItemController extends Controller
                     (float) $input['hargajual'],
                     (float) $input['hargausd'],
                     (float) $input['beratcrt'],
-                    substr($input['golongan'] ?? '', 0, 20),
+                    substr( $golongan ?? '', 0, 20),
                 ]
             );
 
