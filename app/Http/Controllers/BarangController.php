@@ -215,26 +215,36 @@ class BarangController extends Controller
         $barang = DB::connection('firebird2')->table('TBarangConv')->where('KodeBrg', '=', $request->kodeBarang)->first();
         
         if (!$barang) {
-            DB::connection('firebird2')->table('TBarangConv')->insert([
-                'KodeBrg' => $request->kodeBarang,
-                'NamaBrg' => strtoupper($request->namaBarang),
-                'Eceran' => $request->ecer,
-                'Tujuan' => $request->tujuan,
-                'JenisProd' => $request->tipebox,
-                'Merk' => $request->flute,
-                'Design' => $request->design,
-                'WeightSheet' => $request->weight,
-                'Packing' => $request->koli,
-                'WeightValue' => $request->mcnumb,
-                'Warna' => $request->rev,
-                'Satuan' => $request->satuan,
-                'IsiPerKarton' => $request->isi,
-                'BeratStandart' => $request->berat,
-                'HargaJualRp' => $request->hargajual,
-                'HargaJualUSD' => $request->hargausd,
-                'BeratCRT' => $request->beratcrt,
-                'CustNick' => $request->golongan
-            ]);
+            // Firebird PDO cannot bind numeric strings directly to DOUBLE PRECISION.
+            DB::connection('firebird2')->insert(
+                'INSERT INTO "TBarangConv" ("KodeBrg", "NamaBrg", "Eceran", "Tujuan", "JenisProd", "Merk", "Design", "WeightSheet", "Packing", "WeightValue", "Warna", "Satuan", "IsiPerKarton", "BeratStandart", "HargaJualRp", "HargaJualUSD", "BeratCRT", "CustNick")
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION), ?)',
+                [
+                    $request->kodeBarang,
+                    strtoupper($request->namaBarang),
+                    $request->ecer,
+                    $request->tujuan,
+                    $request->tipebox,
+                    $request->flute,
+                    $request->design,
+                    $request->weight,
+                    $request->koli,
+                    $request->mcnumb,
+                    $request->rev,
+                    $request->satuan,
+                    $request->isi,
+                    $request->berat,
+                    $request->hargajual,
+                    $request->hargausd,
+                    $request->beratcrt,
+                    $request->golongan,
+                ]
+            );
 
             DB::connection('firebird2')->table('TPersediaan')->insert([
                 'KodeBrg' => $request->kodeBarang,
