@@ -318,8 +318,9 @@ $(document).ready(function() {
         $('#generate-hargajual').val('');
         $('#generate-hargausd').val('');
         
-        // Set form action
-        $('#generate-firebird-form').attr('action', '/mastercard/' + mastercardId + '/generate-firebird');
+        // Set form action menggunakan route
+        let routeUrl = "{{ route('mastercard.generate_firebird', '__ID__') }}".replace('__ID__', mastercardId);
+        $('#generate-firebird-form').attr('action', routeUrl);
     });
 
     @if($errors->any() && old('generate_mastercard_id'))

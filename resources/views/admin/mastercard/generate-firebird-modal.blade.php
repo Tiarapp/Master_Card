@@ -66,8 +66,9 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('generate-hargajual').value = '';
             document.getElementById('generate-hargausd').value = '';
             
-            // Set form action
-            form.action = '/mastercard/' + mastercardId + '/generate-firebird';
+            // Set form action menggunakan route
+            let routeUrl = "{{ route('mastercard.generate_firebird', '__ID__') }}".replace('__ID__', mastercardId);
+            form.action = routeUrl;
         });
     }
 });
