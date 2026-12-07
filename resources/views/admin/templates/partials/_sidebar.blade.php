@@ -798,8 +798,8 @@
 
           {{-- IT Admin --}}
           @if (hasMenuAccess('it_admin'))
-            <li class="nav-item {{ request()->routeIs('admin.tracking.*') || request()->routeIs('admin.feedback.*') || request()->routeIs('hardware.*') || request()->routeIs('company.*') || request()->routeIs('roles.*') || request()->routeIs('users.*') ? 'menu-open' : '' }}">
-              <a href="#" class="nav-link {{ request()->routeIs('admin.tracking.*') || request()->routeIs('admin.feedback.*') || request()->routeIs('hardware.*') || request()->routeIs('company.*') || request()->routeIs('roles.*') || request()->routeIs('users.*') ? 'active' : '' }}">
+            <li class="nav-item {{ request()->routeIs('admin.tracking.*') || request()->routeIs('admin.feedback.*') || request()->routeIs('hardware.*') || request()->routeIs('company.*') || request()->routeIs('roles.*') || request()->routeIs('users.*') || request()->routeIs('logs.*') ? 'menu-open' : '' }}">
+              <a href="#" class="nav-link {{ request()->routeIs('admin.tracking.*') || request()->routeIs('admin.feedback.*') || request()->routeIs('hardware.*') || request()->routeIs('company.*') || request()->routeIs('roles.*') || request()->routeIs('users.*') || request()->routeIs('logs.*') ? 'active' : '' }}">
                 <i class="fas fa-shield-alt nav-icon"></i>
                 <p>IT Admin <i class="right fas fa-angle-left"></i></p>
               </a>
@@ -836,6 +836,13 @@
                   <li class="nav-item">
                     <a href="{{ route('users.index') }}" class="nav-link">
                       <i class="fas fa-users nav-icon"></i><p>Users Management</p>
+                    </a>
+                  </li>
+                @endif
+                @if (hasRole('IT'))
+                  <li class="nav-item">
+                    <a href="{{ route('logs.server') }}" class="nav-link {{ request()->routeIs('logs.server') ? 'active' : '' }}">
+                      <i class="fas fa-terminal nav-icon"></i><p>Server Logs</p>
                     </a>
                   </li>
                 @endif

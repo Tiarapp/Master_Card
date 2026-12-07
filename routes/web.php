@@ -938,6 +938,12 @@ Route::middleware(['auth'])->group(function (){
             Route::get('/it', 'IsoController@index_it')->name('it');
             Route::get('/it/prosedure-one', 'IsoController@prosedureOne')->name('it.prosedure-one');
         });
+
+        // Server Logs (IT only)
+        Route::name('logs.')->prefix('logs')->group(function () {
+            Route::get('/server', [App\Http\Controllers\ServerLogController::class, 'index'])->name('server');
+            Route::get('/server/download', [App\Http\Controllers\ServerLogController::class, 'download'])->name('download');
+        });
 });
 
 require __DIR__ . '/auth.php';
