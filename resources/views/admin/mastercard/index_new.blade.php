@@ -303,31 +303,12 @@ $(document).ready(function() {
         var mastercardId = button.attr('data-mastercard-id');
         var kode = button.attr('data-kode');
         var nama = button.attr('data-nama');
-        var mastercardData = JSON.parse(button.attr('data-mastercard-json') || '{}');
         
         // Set basic info
-        $('#generate-mastercard-id').val(mastercardId);
         $('#generate-confirmed-kode').val(kode);
         $('#generate-confirmed-nama').val(nama);
         $('#generate-kode').text(kode || '(belum diisi)');
         $('#generate-nama').text(nama || '(belum diisi)');
-        
-        // Generate kode barang
-        let generatedKodeBarang = generateKodeBarang(mastercardData);
-        
-        // Display generated kode barang
-        $('#generated-kode-barang').text(generatedKodeBarang);
-        
-        // Auto-populate dari Mastercard data
-        $('#generate-tipebox').val(mastercardData.tipebox || '');
-        $('#generate-flute').val(mastercardData.flute || '');
-        $('#generate-design').val('01');
-        $('#generate-mcnumb').val(mastercardData.kode || '');
-        $('#generate-tujuan').val(mastercardData.tujuan || '');
-        $('#generate-golongan').val(mastercardData.golongan || '');
-        
-        // Display generated kode barang (read-only info)
-        console.log('Generated Kode Barang:', generatedKodeBarang);
         
         // Reset required fields (user harus input)
         $('#generate-satuan').val('');
