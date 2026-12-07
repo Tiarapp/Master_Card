@@ -16,6 +16,7 @@ class MastercardFirebirdItemController extends Controller
     {
         abort_unless(hasMenuAccess('mastercard'), 403);
         $mastercard = Mastercard::findOrFail($id);
+        
         $input = $request->validate([
             'satuan' => ['required', Rule::in(['PCS', 'KG', 'SET', 'ROLL', 'BDL', 'CRT', 'SACK'])],
             'isi' => 'required|numeric|min:0',
@@ -26,31 +27,65 @@ class MastercardFirebirdItemController extends Controller
             'confirmed_kode' => 'required|string',
             'confirmed_nama' => 'required|string',
         ]);
+        
         if ($input['confirmed_kode'] !== $mastercard->kodeBarang || $input['confirmed_nama'] !== $mastercard->namaBarang) {
             return back()->withInput()->withErrors(['generate' => 'Data Mastercard berubah. Muat ulang halaman dan periksa kembali sebelum generate.']);
         }
+        
         $context = ['mastercard_id' => $mastercard->id, 'kode_barang' => $mastercard->kodeBarang, 'user_id' => $request->user()->id];
         Log::info('Percobaan generate barang Firebird dari Mastercard.', $context);
 
+        DB::connection('firebird2')->beginTransaction();
+        
         try {
-            $alreadyGenerated = DB::table('mastercard_firebird_generations')
-                ->where('kode_barang', trim($mastercard->kodeBarang))->exists();
-        } catch (\PDOException $exception) {
-            Log::error('Status generate barang tidak dapat diperiksa.', $context + ['exception' => $exception]);
-            return back()->withInput()->withErrors(['generate' => 'Status generate tidak dapat diperiksa. Hubungi administrator sebelum mencoba lagi.']);
-        }
-        if ($alreadyGenerated) {
-            return back()->withInput()->withErrors(['generate' => 'Kode barang ini sudah tercatat pernah digenerate. Tidak ada data yang diubah.']);
-        }
+            $alreadyGenerated = DB::connection('firebird2')->table('TBarangConv')
+                ->where('KodeBrg', trim($mastercard->kodeBarang))->first();
+            
+            if ($alreadyGenerated) {
+                DB::connection('firebird2')->rollBack();
+                return back()->withInput()->withErrors(['generate' => 'Kode barang ini sudah tercatat di Firebird. Tidak ada data yang diubah.']);
+            }
 
-        try {
-            $service->generate(DB::connection('firebird2'), $mastercard, $input);
+            DB::connection('firebird2')->insert(
+                'INSERT INTO "TBarangConv" ("KodeBrg", "NamaBrg", "Satuan", "IsiPerKarton", "BeratStandart", "HargaJualRp", "HargaJualUSD", "BeratCRT")
+                 VALUES (?, ?, ?, 
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION))',
+                [
+                    $mastercard->kodeBarang,
+                    strtoupper($mastercard->namaBarang),
+                    $input['satuan'],
+                    $input['isi'],
+                    $input['berat'],
+                    $input['hargajual'],
+                    $input['hargausd'],
+                    $input['beratcrt'],
+                ]
+            );
+
+            $periode = date("m/Y");
+            DB::connection('firebird2')->table('TPersediaan')->insert([
+                'KodeBrg' => $mastercard->kodeBarang,
+                'Periode' => $periode,
+                'SaldoAwalCrt' => 0,
+                'SaldoAwalKg' => 0,
+                'SaldoAkhirCrt' => 0,
+                'SaldoAkhirKg' => 0,
+            ]);
+
+            DB::connection('firebird2')->commit();
+            
         } catch (\PDOException $exception) {
-            Log::error('Generate barang Firebird gagal.', $context + ['exception' => $exception]);
+            DB::connection('firebird2')->rollBack();
+            Log::error('Generate barang Firebird gagal.', $context + ['exception' => $exception->getMessage()]);
             return back()->withInput()->withErrors(['generate' => 'Terjadi kesalahan Firebird. Periksa apakah barang sudah dibuat sebelum mencoba lagi; detail tersedia di log server.']);
         }
 
         Log::info('Barang Firebird berhasil dibuat dari Mastercard.', $context);
+        
         try {
             DB::table('mastercard_firebird_generations')->insert([
                 'kode_barang' => trim($mastercard->kodeBarang),
@@ -59,17 +94,20 @@ class MastercardFirebirdItemController extends Controller
                 'generated_at' => now(),
             ]);
         } catch (\PDOException $exception) {
-            Log::error('Barang Firebird dibuat tetapi status generate gagal disimpan.', $context + ['exception' => $exception]);
+            Log::error('Barang Firebird dibuat tetapi status generate gagal disimpan.', $context + ['exception' => $exception->getMessage()]);
             return back()->with('generate_warning', 'Barang berhasil dibuat di Firebird, tetapi status generate gagal disimpan. Jangan generate ulang; hubungi administrator.');
         }
+        
         try {
             Tracking::create([
-                'user' => $request->user()->name, 'tipe' => 'Mastercard',
+                'user' => $request->user()->name,
+                'tipe' => 'Mastercard',
                 'event' => 'Generate barang Firebird ' . $mastercard->kodeBarang,
-                'before' => '-', 'after' => 'Mastercard ID: ' . $mastercard->id . ', Kode barang: ' . $mastercard->kodeBarang,
+                'before' => '-',
+                'after' => 'Mastercard ID: ' . $mastercard->id . ', Kode barang: ' . $mastercard->kodeBarang,
             ]);
         } catch (\PDOException $exception) {
-            Log::error('Barang Firebird dibuat tetapi tracking gagal disimpan.', $context + ['exception' => $exception]);
+            Log::error('Barang Firebird dibuat tetapi tracking gagal disimpan.', $context + ['exception' => $exception->getMessage()]);
             return back()->with('generate_warning', 'Barang berhasil dibuat di Firebird, tetapi pencatatan tracking gagal. Jangan generate ulang; hubungi administrator.');
         }
 
