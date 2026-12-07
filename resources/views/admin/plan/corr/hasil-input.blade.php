@@ -158,7 +158,7 @@ $(function () {
     function bindCalculateFormulas() {
         // Remove previous handlers
         $(document).off('input.calculate');
-        
+
         // Bind with event namespace
         $(document).on('input.calculate', '.input-tinggi, .input-pcs-20cm', function () {
             const $row = $(this).closest('tr');
@@ -169,8 +169,8 @@ $(function () {
                 const lembar = (tinggi / 20) * pcs20cm;
                 const tonase = lembar * beratSheet;
 
-                $row.find('.input-lembar').val(lembar.toFixed(2));
-                $row.find('.input-tonase').val(tonase.toFixed(2));
+                $row.find('.input-lembar').val(lembar.toFixed(0));
+                $row.find('.input-tonase').val(tonase.toFixed(0));
                 console.log('Calculate: tinggi=' + tinggi + ', pcs=' + pcs20cm + ', lembar=' + lembar + ', tonase=' + tonase);
             }
         });
@@ -187,13 +187,13 @@ $(function () {
     $('#btnAddPalet').on('click', function () {
         paletCount++;
         const $body = $('#paletBody');
-        
+
         // Hapus pesan "belum ada palet" jika ada
         const emptyRow = $body.find('tr td[colspan="8"]');
         if (emptyRow.length) {
             $body.empty();
         }
-        
+
         const index = $body.find('tr').length;
         const html = `
             <tr data-index="${index}">
