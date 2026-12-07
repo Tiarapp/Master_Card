@@ -136,10 +136,19 @@
                                                     @if(hasMenuAccess('mastercard'))
                                                         <button type="button" class="btn btn-sm btn-success generate-firebird"
                                                                 data-toggle="modal" data-target="#generateFirebirdModal"
-                                                                data-id="{{ $mastercard->id }}"
-                                                                data-url="{{ route('mastercard.generate_firebird', $mastercard->id) }}"
+                                                                data-mastercard-id="{{ $mastercard->id }}"
                                                                 data-kode="{{ $mastercard->kodeBarang }}"
                                                                 data-nama="{{ $mastercard->namaBarang }}"
+                                                                data-mastercard-json="{{ json_encode([
+                                                                    'tipebox' => $mastercard->tipebox,
+                                                                    'flute' => $mastercard->flute,
+                                                                    'kode' => $mastercard->kode,
+                                                                    'tujuan' => null,
+                                                                    'golongan' => null,
+                                                                    'koli' => $mastercard->koli,
+                                                                    'tipeMc' => $mastercard->tipeMc,
+                                                                    'fsc' => $mastercard->fsc,
+                                                                ]) }}"
                                                                 title="Generate barang ke Firebird">
                                                             <i class="fas fa-database"></i> Generate Barang
                                                         </button>
@@ -214,20 +223,127 @@
 
 @section('javascripts')
 <script>
+// Function to generate kode barang from mastercard data
+function generateKodeBarang(mastercardData) {
+    let koli = mastercardData.koli || '';
+    let tipemc = mastercardData.tipeMc || '';
+    let flute = mastercardData.flute || '';
+    let tujuan = mastercardData.tujuan || 'L';
+    let fsc = mastercardData.fsc || '';
+    let nomc = mastercardData.kode || '';
+    let golongan = mastercardData.golongan || '';
+    
+    // Transform koli
+    let kodeKoli = '00';
+    if (koli == '100') {
+        kodeKoli = '00';
+    } else if (koli == '00') {
+        kodeKoli = '00';
+    } else {
+        kodeKoli = koli;
+    }
+    
+    // Transform tipemc
+    let tipemc_transformed = tipemc;
+    if (tipemc == 'B1' || tipemc == 'B1 Terbalik') {
+        tipemc_transformed = 'B';
+    } else if (tipemc == 'DC') {
+        tipemc_transformed = 'D';
+    } else if (tipemc == 'LAYER') {
+        tipemc_transformed = 'L';
+    } else if (tipemc == 'SINGLEFACE') {
+        tipemc_transformed = 'F';
+    } else if (tipemc == 'ROLL') {
+        tipemc_transformed = 'R';
+    } else if (tipemc == 'SHEET') {
+        tipemc_transformed = 'S';
+    } else if (tipemc == 'REJECT') {
+        tipemc_transformed = 'X';
+    } else if (tipemc == 'RMG') {
+        tipemc_transformed = 'Z';
+    } else if (tipemc == 'PALET') {
+        tipemc_transformed = 'P';
+    }
+    
+    // Transform flute
+    let flute_transformed = flute;
+    if (flute == 'BF') {
+        flute_transformed = '01';
+    } else if (flute == 'CF') {
+        flute_transformed = '02';
+    } else if (flute == 'BCF') {
+        flute_transformed = '03';
+    } else if (flute == 'EF') {
+        flute_transformed = '04';
+    } else if (flute == 'EBF') {
+        flute_transformed = '05';
+    } else if (flute == 'Roll') {
+        flute_transformed = '50';
+    } else if (flute == 'NF') {
+        flute_transformed = '06';
+    }
+    
+    // Map fsc to code
+    let kodeFsc = fsc ? (fsc == 'Y' ? '1' : '0') : '0';
+    
+    // Generate kodebarang
+    let kodebarang = '';
+    if (tipemc_transformed == 'F' || mastercardData.tipebox == 'R' || tipemc_transformed == 'P') {
+        kodebarang = tujuan + tipemc_transformed + kodeFsc + '.' + flute_transformed + '.01.W01.' + nomc + '0.' + golongan;
+    } else {
+        kodebarang = tujuan + tipemc_transformed + kodeFsc + '.' + flute_transformed + '.01.S' + kodeKoli + '.' + nomc + '0.' + golongan;
+    }
+    
+    return kodebarang;
+}
+
 $(document).ready(function() {
     $('#generateFirebirdModal').on('show.bs.modal', function(event) {
         var button = $(event.relatedTarget);
-        $('#generate-firebird-form').attr('action', button.attr('data-url'));
-        $('#generate-mastercard-id').val(button.attr('data-id'));
-        $('#generate-confirmed-kode').val(button.attr('data-kode') || '');
-        $('#generate-confirmed-nama').val(button.attr('data-nama') || '');
-        $('#generate-kode').text(button.attr('data-kode') || '(belum diisi)');
-        $('#generate-nama').text(button.attr('data-nama') || '(belum diisi)');
+        var mastercardId = button.attr('data-mastercard-id');
+        var kode = button.attr('data-kode');
+        var nama = button.attr('data-nama');
+        var mastercardData = JSON.parse(button.attr('data-mastercard-json') || '{}');
+        
+        // Set basic info
+        $('#generate-mastercard-id').val(mastercardId);
+        $('#generate-confirmed-kode').val(kode);
+        $('#generate-confirmed-nama').val(nama);
+        $('#generate-kode').text(kode || '(belum diisi)');
+        $('#generate-nama').text(nama || '(belum diisi)');
+        
+        // Generate kode barang
+        let generatedKodeBarang = generateKodeBarang(mastercardData);
+        
+        // Display generated kode barang
+        $('#generated-kode-barang').text(generatedKodeBarang);
+        
+        // Auto-populate dari Mastercard data
+        $('#generate-tipebox').val(mastercardData.tipebox || '');
+        $('#generate-flute').val(mastercardData.flute || '');
+        $('#generate-design').val('01');
+        $('#generate-mcnumb').val(mastercardData.kode || '');
+        $('#generate-tujuan').val(mastercardData.tujuan || '');
+        $('#generate-golongan').val(mastercardData.golongan || '');
+        
+        // Display generated kode barang (read-only info)
+        console.log('Generated Kode Barang:', generatedKodeBarang);
+        
+        // Reset required fields (user harus input)
+        $('#generate-satuan').val('');
+        $('#generate-isi').val('');
+        $('#generate-berat').val('');
+        $('#generate-beratcrt').val('');
+        $('#generate-hargajual').val('');
+        $('#generate-hargausd').val('');
+        
+        // Set form action
+        $('#generate-firebird-form').attr('action', '/mastercard/' + mastercardId + '/firebird-item');
     });
 
     @if($errors->any() && old('generate_mastercard_id'))
         var previousButton = $('.generate-firebird').filter(function () {
-            return $(this).attr('data-id') === @json((string) old('generate_mastercard_id'));
+            return $(this).attr('data-mastercard-id') === @json((string) old('generate_mastercard_id'));
         }).first();
         if (previousButton.length) previousButton.trigger('click');
     @endif
@@ -235,7 +351,8 @@ $(document).ready(function() {
     @if(request('search'))
         $('input[name="search"]').focus();
     @endif
-
+});
+</script>
     // Add loading state to buttons
     $('.btn-group a').click(function() {
         $(this).prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i>');

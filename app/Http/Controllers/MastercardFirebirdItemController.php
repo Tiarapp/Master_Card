@@ -16,7 +16,56 @@ class MastercardFirebirdItemController extends Controller
     {
         abort_unless(hasMenuAccess('mastercard'), 403);
         $mastercard = Mastercard::findOrFail($id);
-        
+
+        $weight = 'S';
+        $koli = $mastercard->koli;
+        $tipemc = $mastercard->tipebox;
+        if ($tipemc == 'B1' || $tipemc == 'B1 Terbalik') {
+            $tipemc = 'B';
+        } else if ($tipemc == 'DC') {
+            $tipemc = 'D';
+        } else if ($tipemc == 'LAYER') {
+            $tipemc = 'L';
+        } else if($tipemc == 'SINGLEFACE') {
+            $tipemc = 'F';
+            $weight = 'W';
+            $koli = '01';
+        } else if ($tipemc == 'ROLL') {
+            $tipemc = 'R';
+            $weight = 'W';
+            $koli = '01';
+        } else if ($tipemc == 'SHEET') {
+            $tipemc = 'S';
+        } else if ($tipemc == 'REJECT') {
+            $tipemc = 'X';
+        } else if ($tipemc == 'RMG') {
+            $tipemc = 'Z';
+        } else if ($tipemc == 'PALET') {
+            $tipemc = 'P';
+            $weight = 'W';
+            $koli = '01';
+        }
+
+        $flute = $mastercard->flute;
+        if ($flute == 'BF') {
+            $flute = '01';
+        } else if ($flute == 'CF') {
+            $flute = '02';
+        } else if ($flute == 'BCF') {
+            $flute = '03';
+        } else if ($flute == 'EF') {
+            $flute = '04';
+        } else if ($flute == 'EBF') {
+            $flute = '05';
+        } else if ($flute == 'Roll') {
+            $flute = '50';
+         } else if ($flute == 'NF') {
+            $flute = '06';
+        }
+
+        $number = preg_replace('/\D/', '', $mastercard->kode);
+        $rev = preg_replace('/\D/', '', $mastercard->revisi);
+
         $input = $request->validate([
             'satuan' => ['required', Rule::in(['PCS', 'KG', 'SET', 'ROLL', 'BDL', 'CRT', 'SACK'])],
             'isi' => 'required|numeric|min:0',
@@ -27,42 +76,54 @@ class MastercardFirebirdItemController extends Controller
             'confirmed_kode' => 'required|string',
             'confirmed_nama' => 'required|string',
         ]);
-        
+
         if ($input['confirmed_kode'] !== $mastercard->kodeBarang || $input['confirmed_nama'] !== $mastercard->namaBarang) {
             return back()->withInput()->withErrors(['generate' => 'Data Mastercard berubah. Muat ulang halaman dan periksa kembali sebelum generate.']);
         }
-        
+
         $context = ['mastercard_id' => $mastercard->id, 'kode_barang' => $mastercard->kodeBarang, 'user_id' => $request->user()->id];
         Log::info('Percobaan generate barang Firebird dari Mastercard.', $context);
 
         DB::connection('firebird2')->beginTransaction();
-        
+
         try {
             $alreadyGenerated = DB::connection('firebird2')->table('TBarangConv')
                 ->where('KodeBrg', trim($mastercard->kodeBarang))->first();
-            
+
             if ($alreadyGenerated) {
                 DB::connection('firebird2')->rollBack();
                 return back()->withInput()->withErrors(['generate' => 'Kode barang ini sudah tercatat di Firebird. Tidak ada data yang diubah.']);
             }
 
             DB::connection('firebird2')->insert(
-                'INSERT INTO "TBarangConv" ("KodeBrg", "NamaBrg", "Satuan", "IsiPerKarton", "BeratStandart", "HargaJualRp", "HargaJualUSD", "BeratCRT")
-                 VALUES (?, ?, ?, 
+                'INSERT INTO "TBarangConv" ("KodeBrg", "NamaBrg", "Eceran", "Tujuan", "JenisProd", "Merk", "Design", "WeightSheet", "Packing", "WeightValue", "Warna", "Satuan", "IsiPerKarton", "BeratStandart", "HargaJualRp", "HargaJualUSD", "BeratCRT", "CustNick")
+                 VALUES (?, ?, ?, ?, ?, ?, ?,
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
+                    ?, ?, ?, ?,
                     CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
                     CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
                     CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
                     CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION),
-                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION))',
+                    CAST(NULLIF(CAST(? AS VARCHAR(100)), \'\') AS DOUBLE PRECISION), ?)',
                 [
                     $mastercard->kodeBarang,
                     strtoupper($mastercard->namaBarang),
+                    $input['ecer'] ?? 'E',
+                    $input['tujuan'] ?? 'L',
+                    $tipemc,
+                    $flute,
+                    '01',
+                    $weight,
+                    $koli,
+                    $number,
+                    $rev,
                     $input['satuan'],
                     $input['isi'],
                     $input['berat'],
                     $input['hargajual'],
                     $input['hargausd'],
                     $input['beratcrt'],
+                    $input['golongan'] ?? null,
                 ]
             );
 
@@ -77,7 +138,7 @@ class MastercardFirebirdItemController extends Controller
             ]);
 
             DB::connection('firebird2')->commit();
-            
+
         } catch (\PDOException $exception) {
             DB::connection('firebird2')->rollBack();
             Log::error('Generate barang Firebird gagal.', $context + ['exception' => $exception->getMessage()]);
@@ -85,7 +146,7 @@ class MastercardFirebirdItemController extends Controller
         }
 
         Log::info('Barang Firebird berhasil dibuat dari Mastercard.', $context);
-        
+
         try {
             DB::table('mastercard_firebird_generations')->insert([
                 'kode_barang' => trim($mastercard->kodeBarang),
@@ -97,7 +158,7 @@ class MastercardFirebirdItemController extends Controller
             Log::error('Barang Firebird dibuat tetapi status generate gagal disimpan.', $context + ['exception' => $exception->getMessage()]);
             return back()->with('generate_warning', 'Barang berhasil dibuat di Firebird, tetapi status generate gagal disimpan. Jangan generate ulang; hubungi administrator.');
         }
-        
+
         try {
             Tracking::create([
                 'user' => $request->user()->name,
