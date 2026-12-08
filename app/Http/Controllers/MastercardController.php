@@ -1304,4 +1304,21 @@ class MastercardController extends Controller
 
         return json_encode($history);
     }
+
+    public function exportMastercard(Request $request)
+    {
+        abort_unless(hasMenuAccess('mastercard'), 403);
+
+        $filters = [];
+
+        // Include search filter if provided
+        if ($request->filled('search')) {
+            $filters['search'] = $request->input('search');
+        }
+
+        // Generate filename with timestamp
+        $filename = 'Mastercard_' . date('Y-m-d_H-i-s') . '.xlsx';
+
+        return Excel::download(new \App\Exports\MastercardExport($filters), $filename);
+    }
 }

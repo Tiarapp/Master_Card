@@ -41,6 +41,9 @@
                     <a href="{{ route('mastercard.create') }}" class="btn btn-primary">
                         <i class="fas fa-plus-circle"></i> Tambah Mastercard
                     </a>
+                    <a href="{{ route('mastercard.export_mastercard') }}" class="btn btn-info ml-2">
+                        <i class="fas fa-download"></i> Export Excel
+                    </a>
                 </div>
                 <div class="col-md-6">
                     <!-- Search Form -->

@@ -351,6 +351,7 @@ Route::middleware(['auth'])->group(function (){
         Route::get('/pdf/{id}', 'MastercardController@pdfprint')->name('pdfb1');
         Route::get('/show/{id}', [MastercardController::class, 'single'])->name('show');
         Route::get('/export', [MastercardController::class, 'export'])->name('export');
+        Route::get('/export-mastercard', [MastercardController::class, 'exportMastercard'])->name('export_mastercard');
         Route::get('/history/{id}', [MastercardController::class, 'history'])->name('history');
     });
 
