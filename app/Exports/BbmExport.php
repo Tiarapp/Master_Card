@@ -40,14 +40,19 @@ class BbmExport implements FromCollection, WithHeadings, WithMapping, WithStyles
 
         // Apply period filter if provided
         if (!empty($this->filters['period'])) {
-            $period = $this->filters['period'];
+            $period = $this->filters['period']; // Format: YYYY-MM
+            // Split period into month and year for Firebird compatibility
             list($year, $month) = explode('-', $period);
-            
+
+            // Create first and last day of the month for date range filtering
             $startDate = $year . '-' . str_pad($month, 2, '0', STR_PAD_LEFT) . '-01';
-            $endDate = date('Y-m-t', strtotime($startDate));
-            
+            $endDate = date('Y-m-t', strtotime($startDate)); // Last day of month
+
             $bbm = $bbm->whereHas('master_bbm', function($query) use ($startDate, $endDate) {
-                $query->whereBetween('TglMasuk', [$startDate, $endDate]);
+                $query->whereBetween(DB::raw('CAST("TglMasuk" AS DATE)'), [
+                    DB::raw("CAST('$startDate' AS DATE)"),
+                    DB::raw("CAST('$endDate' AS DATE)")
+                ]);
             });
         }
 
@@ -77,7 +82,7 @@ class BbmExport implements FromCollection, WithHeadings, WithMapping, WithStyles
             'Nama Barang',
             'No OP',
             'Qty P',
-            'Qty S', 
+            'Qty S',
             'Harga',
             'Subtotal',
             'Keterangan'
@@ -90,9 +95,9 @@ class BbmExport implements FromCollection, WithHeadings, WithMapping, WithStyles
     public function map($row): array
     {
         static $no = 1;
-        
+
         $subtotal = ($row->QtyP ?? 0) * ($row->Harga ?? 0);
-        
+
         return [
             $no++,
             $row->master_bbm->TglMasuk ?? '-',
@@ -137,7 +142,7 @@ class BbmExport implements FromCollection, WithHeadings, WithMapping, WithStyles
         return [
             'A' => 5,   // No
             'B' => 12,  // Tanggal BBM
-            'C' => 15,  // No BBM  
+            'C' => 15,  // No BBM
             'D' => 15,  // Kode Barang
             'E' => 30,  // Nama Barang
             'F' => 12,  // No OP
@@ -155,12 +160,12 @@ class BbmExport implements FromCollection, WithHeadings, WithMapping, WithStyles
     public function title(): string
     {
         $title = 'Data BBM';
-        
+
         if (!empty($this->filters['period'])) {
             $period = date('m/Y', strtotime($this->filters['period'] . '-01'));
             $title .= ' - ' . $period;
         }
-        
+
         return $title;
     }
 
@@ -172,11 +177,11 @@ class BbmExport implements FromCollection, WithHeadings, WithMapping, WithStyles
         return [
             AfterSheet::class => function(AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
-                
+
                 // Get the highest row and column
                 $highestRow = $sheet->getHighestRow();
                 $highestColumn = $sheet->getHighestColumn();
-                
+
                 // Apply borders to all cells
                 $sheet->getStyle('A1:' . $highestColumn . $highestRow)->applyFromArray([
                     'borders' => [
@@ -186,10 +191,10 @@ class BbmExport implements FromCollection, WithHeadings, WithMapping, WithStyles
                         ]
                     ]
                 ]);
-                
+
                 // Auto filter for header row
                 $sheet->setAutoFilter('A1:' . $highestColumn . '1');
-                
+
                 // Freeze the header row
                 $sheet->freezePane('A2');
             }
