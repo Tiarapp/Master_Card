@@ -41,7 +41,7 @@ class OpiExport implements FromCollection, WithHeadings, WithEvents
             'action' => $item->status_opi == 'Proses' ? 'Proses' : 'Complete',
             'kontrak' => $item->kontrakm->kode,
             'opi_ke' => $item->created_at,
-            'dt' => Carbon::parse($item->dt->tglKirimDt)->format('d-M'),
+            'dt' => "'" . Carbon::parse($item->dt->tglKirimDt)->format('d-M'),
             'dt_perubahan' => $item->dt_id && $item->dt->dt_perubahan ? Carbon::parse($item->dt->dt_perubahan)->format('d-M') : '',
             'qty_kirim' => $item->jumlahOrder,
             'customer' => $item->kontrakm->customer_name,
