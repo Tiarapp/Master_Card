@@ -20,7 +20,7 @@ class BbmController extends Controller
                     $query->where('NoBukti', 'like', 'PHP%');
                 });
 
-        // Period filtering (MM/YYYY)
+        // Period filtering (YYYY-MM)
         if($request->filled('period')) {
             $period = $request->input('period'); // Format: YYYY-MM
             // Split period into month and year for Firebird compatibility
@@ -31,7 +31,10 @@ class BbmController extends Controller
             $endDate = date('Y-m-t', strtotime($startDate)); // Last day of month
             
             $bbm = $bbm->whereHas('master_bbm', function($query) use ($startDate, $endDate) {
-                $query->whereBetween('TglMasuk', [$startDate, $endDate]);
+                $query->whereBetween(DB::raw('CAST(TglMasuk AS DATE)'), [
+                    DB::raw("CAST('$startDate' AS DATE)"),
+                    DB::raw("CAST('$endDate' AS DATE)")
+                ]);
             });
         }
 
