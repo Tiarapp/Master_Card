@@ -13,7 +13,7 @@ class BbmController extends Controller
 {
     public function index(Request $request)
     {
-        DB::connection('stellar_bp')->beginTransaction(); 
+        DB::connection('stellar_bp')->beginTransaction();
         $bbm = new DetBbm();
         $bbm = $bbm->with('barang', 'master_bbm')
                 ->whereHas('master_bbm', function($query) {
@@ -25,13 +25,13 @@ class BbmController extends Controller
             $period = $request->input('period'); // Format: YYYY-MM
             // Split period into month and year for Firebird compatibility
             list($year, $month) = explode('-', $period);
-            
+
             // Create first and last day of the month for date range filtering
             $startDate = $year . '-' . str_pad($month, 2, '0', STR_PAD_LEFT) . '-01';
             $endDate = date('Y-m-t', strtotime($startDate)); // Last day of month
-            
+
             $bbm = $bbm->whereHas('master_bbm', function($query) use ($startDate, $endDate) {
-                $query->whereBetween(DB::raw('CAST(TglMasuk AS DATE)'), [
+                $query->whereBetween(DB::raw('CAST("TglMasuk" AS DATE)'), [
                     DB::raw("CAST('$startDate' AS DATE)"),
                     DB::raw("CAST('$endDate' AS DATE)")
                 ]);
@@ -60,29 +60,29 @@ class BbmController extends Controller
     public function export(Request $request)
     {
         $filters = [];
-        
+
         // Include period filter if provided
         if ($request->filled('period')) {
             $filters['period'] = $request->input('period');
         }
-        
+
         // Include search filter if provided
         if ($request->filled('search')) {
             $filters['search'] = $request->input('search');
         }
-        
+
         // Generate filename with timestamp and filters
         $filename = 'Data_BBM_' . date('Y-m-d_H-i-s');
-        
+
         if (!empty($filters['period'])) {
             $period = date('m-Y', strtotime($filters['period'] . '-01'));
             $filename .= '_' . $period;
         }
-        
+
         $filename .= '.xlsx';
-        
+
         return Excel::download(new BbmExport($filters), $filename);
     }
 
-    
+
 }
