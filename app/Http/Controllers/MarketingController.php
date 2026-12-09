@@ -13,7 +13,8 @@ class MarketingController extends Controller
         $search = $request->input('search') ? $request->input('search') : '';
 
         $opi = Opi_M::with(['kontrakm', 'kontrakd.kontrakm'])
-            ->where('opi_m.status_opi', 'Pending');
+            ->where('opi_m.status_opi', 'Pending')
+            ->where('opi_m.createdBy', Auth()->user()->name);
 
         if ($search) {
             $opi = $opi->where(function ($q) use ($search) {
