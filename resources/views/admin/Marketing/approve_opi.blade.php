@@ -60,7 +60,7 @@
           </h3>
         </div>
         <div class="card-body">
-          <form method="GET" action="{{ route('acc.opi') }}">
+          <form method="GET" action="{{ route('mkt.approve.opi') }}">
             <div class="row">
               <div class="col-md-8">
                 <div class="form-group">
@@ -80,7 +80,7 @@
                     <button type="submit" class="btn btn-primary">
                       <i class="fas fa-search mr-1"></i> Cari
                     </button>
-                    <a href="{{ route('acc.opi') }}" class="btn btn-secondary ml-2">
+                    <a href="{{ route('mkt.approve.opi') }}" class="btn btn-secondary ml-2">
                       <i class="fas fa-refresh mr-1"></i> Reset
                     </a>
                   </div>
@@ -195,8 +195,8 @@
                     Status
                   </th>
                   <th scope="col" class="text-center">
-                    <i class="fas fa-cogs mr-1"></i>
-                    Action
+                    <i class="fas fa-info-circle mr-1"></i>
+                    Aging
                   </th>
                 </tr>
               </thead>
@@ -252,20 +252,10 @@
                     </span>
                   </td>
                   <td class="text-center">
-                    <div class="btn-group" role="group">
-                      <!-- Approve Button -->
-                      <form action="{{ route('acc.opi.approve', $data->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Yakin ingin approve OPI {{ $data->NoOPI }}?')">
-                        @csrf
-                        <button type="submit" class="btn btn-success btn-sm" title="Approve OPI">
-                          <i class="fas fa-check"></i> Approve
-                        </button>
-                      </form>
-
-                      {{-- <!-- View Detail Button -->
-                      <a href="{{ route('opi.show', $data->id) }}" class="btn btn-info btn-sm ml-1" title="Lihat Detail">
-                        <i class="fas fa-eye"></i>
-                      </a> --}}
-                    </div>
+                    <span class="badge badge-outline-secondary">
+                      <i class="fas fa-clock mr-1"></i>
+                      {{ $data->created_at ? $data->created_at->diffInDays(now()) . ' hari' : '-' }}
+                    </span>
                   </td>
                 </tr>
                 @empty

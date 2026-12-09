@@ -74,6 +74,7 @@ class RolePermissionSeeder extends Seeder
             ['slug' => 'marketing.formmc',          'name' => 'Form Mastercard',    'parent_slug' => 'marketing', 'description' => null],
             ['slug' => 'marketing.mod',             'name' => 'MOD',                'parent_slug' => 'marketing', 'description' => null],
             ['slug' => 'marketing.mod_tanggal',     'name' => 'List MOD by Tanggal','parent_slug' => 'marketing', 'description' => null],
+            ['slug' => 'marketing.opi_pending',     'name' => 'Pending OPI',        'parent_slug' => 'marketing', 'description' => null],
 
             // ── PPIC ─────────────────────────────────────────────────────────
             ['slug' => 'ppic',               'name' => 'PPIC',             'parent_slug' => null, 'description' => 'Grup menu PPIC'],

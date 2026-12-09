@@ -25,6 +25,7 @@ use App\Http\Controllers\CorrugatedController;
 use App\Http\Controllers\ForecastCustController;
 use App\Http\Controllers\PaletController;
 use App\Http\Controllers\HardwareController;
+use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SJ_Palet_DController;
@@ -744,6 +745,7 @@ Route::middleware(['auth'])->group(function (){
         Route::put('admin/marketing/formpermintaan/update/{id}', [FormPermintaan::class, 'update'])->name('mkt.update.formpermintaan');
 
         Route::get('admin/marketing/plan_kirim', [OpiController::class, 'plan_kirim'])->name('mkt.plan.kirim');
+        Route::get('admin/marketing/pending_opi', [MarketingController::class, 'viewPendingOpi'])->name('mkt.approve.opi');
 
         Route::get('admin/marketing/getformmc', [FormMc::class, 'getListMc'])->name('mkt.get.formmc');
         Route::get('admin/marketing/formmc', [FormMc::class, 'list'])->name('mkt.list.formmc');

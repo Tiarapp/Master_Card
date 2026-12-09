@@ -427,6 +427,13 @@
                     </a>
                   </li>
                 @endif
+                @if (hasMenuAccess('marketing.opi_pending'))
+                  <li class="nav-item">
+                    <a href="{{ route('mkt.approve.opi') }}" class="nav-link">
+                      <i class="fas fa-circle nav-icon"></i><p>Pending OPI</p>
+                    </a>
+                  </li>
+                @endif
                 @if (hasMenuAccess('marketing.dt'))
                   <li class="nav-item">
                     <a href="{{ route('dt') }}" class="nav-link">
