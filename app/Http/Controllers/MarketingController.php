@@ -31,6 +31,6 @@ class MarketingController extends Controller
         $totalQty = (clone $opi)->sum('opi_m.jumlahOrder');
 
         $opi = $opi->orderBy('opi_m.created_at', 'desc')->paginate(10)->appends($request->query());
-        return view('admin.Marketing.approve_opi', compact('opi', 'totalNominal', 'totalQty'))->with('search', request()->query('search'));
+        return view('admin.Marketing.pending_opi', compact('opi', 'totalNominal', 'totalQty'))->with('search', request()->query('search'));
     }
 }
