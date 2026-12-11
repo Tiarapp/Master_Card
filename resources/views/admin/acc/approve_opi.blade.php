@@ -187,6 +187,10 @@
                     No Kontrak
                   </th>
                   <th scope="col" class="text-center">
+                    <i class="fas fa-file-contract mr-1"></i>
+                    No PO
+                  </th>
+                  <th scope="col" class="text-center">
                     <i class="fas fa-user mr-1"></i>
                     Customer
                   </th>
@@ -241,6 +245,11 @@
                     </span>
                   </td>
                   <td class="text-center">
+                    <span class="text-dark font-weight-bold">
+                      {{ $data->kontrak_d_id ? $data->kontrakd->kontrakm->poCustomer ?? 'N/A' : 'N/A' }}
+                    </span>
+                  </td>
+                  <td class="text-center">
                     <span class="text-dark">
                       {{ $data->kontrak_d_id ? $data->kontrakd->kontrakm->customer_name ?? 'N/A' : 'N/A' }}
                     </span>
@@ -260,11 +269,6 @@
                           <i class="fas fa-check"></i> Approve
                         </button>
                       </form>
-
-                      {{-- <!-- View Detail Button -->
-                      <a href="{{ route('opi.show', $data->id) }}" class="btn btn-info btn-sm ml-1" title="Lihat Detail">
-                        <i class="fas fa-eye"></i>
-                      </a> --}}
                     </div>
                   </td>
                 </tr>
