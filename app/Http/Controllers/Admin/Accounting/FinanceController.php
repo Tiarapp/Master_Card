@@ -284,7 +284,7 @@ class FinanceController extends Controller
                 'TSuratJalan.TglSJ',
                 DB::raw('CAST("TSuratJalan"."TotalAkhir" AS NUMERIC(18,2)) as TotalAkhir')
             )
-            ->where('TSuratJalan.KodeCust', $cust)
+            // ->where('TSuratJalan.KodeCust', $cust)
             ->whereNull('TFakturConv.NomerSJ')
             ->whereBetween('TSuratJalan.TglSJ', ['2025-05-31', now()->format('Y-m-d')])
             ->orderBy('TSuratJalan.TglSJ', 'Asc')
