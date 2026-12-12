@@ -278,15 +278,10 @@ class FinanceController extends Controller
         // Get Surat Jalan data from Firebird to include in the view if needed
         $suratJalan = DB::connection('firebird2')->table('TSuratJalan')
             ->leftjoin('TFakturConv', 'TSuratJalan.NomerSJ', '=', 'TFakturConv.NomerSJ')
-            ->select(
-                'TSuratJalan.NomerSJ as nomer_sj',
-                'TSuratJalan.KodeCust',
-                'TSuratJalan.TglSJ',
-                DB::raw('CAST("TSuratJalan"."TotalAkhir" AS NUMERIC(18,2)) as TotalAkhir')
-            )
-            // ->where('TSuratJalan.KodeCust', $cust)
+            ->select('TSuratJalan.NomerSJ as nomer_sj', 'TSuratJalan.KodeCust', 'TSuratJalan.TglSJ', 'TSuratJalan.TotalAkhir')
+            ->where('TSuratJalan.KodeCust', $cust)
             ->whereNull('TFakturConv.NomerSJ')
-            ->whereBetween('TSuratJalan.TglSJ', ['2025-05-31', now()->format('Y-m-d')])
+            ->whereBetween('TSuratJalan.TglSJ', ['2025-05-31', now()->format('Y-m-d')]) // Adjust the start date as needed
             ->orderBy('TSuratJalan.TglSJ', 'Asc')
             ->get();
 
