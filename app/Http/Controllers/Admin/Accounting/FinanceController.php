@@ -282,7 +282,7 @@ class FinanceController extends Controller
                 'TSuratJalan.NomerSJ as nomer_sj',
                 'TSuratJalan.KodeCust',
                 'TSuratJalan.TglSJ',
-                DB::raw('CAST(TSuratJalan.TotalAkhir AS NUMERIC(18,2)) as TotalAkhir')
+                DB::raw('CAST("TSuratJalan"."TotalAkhir" AS NUMERIC(18,2)) as TotalAkhir')
             )
             ->where('TSuratJalan.KodeCust', $cust)
             ->whereNull('TFakturConv.NomerSJ')
