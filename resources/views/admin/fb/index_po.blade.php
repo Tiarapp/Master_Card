@@ -178,7 +178,7 @@
                 </tr>
             </thead>
             <tbody class="text-gray-900 fw-semibold">
-                @foreach ($data as $item)
+                @foreach ($purchases as $item)
                     <tr>
                         <td class="text-gray-800 bold">{{ $item->NoOP }}</td>
                         @php
@@ -206,7 +206,7 @@
             </tbody>
         </table>
     </div>
-    {{ $data->appends(request()->query())->links('pagination::bootstrap-4') }}
+    {{ $purchases->appends(request()->query())->links('pagination::bootstrap-4') }}
       <!-- /.row -->
     </div><!-- /.container-fluid -->
   </section>

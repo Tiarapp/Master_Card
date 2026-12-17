@@ -8,4 +8,16 @@ use Illuminate\Database\Eloquent\Model;
 class PurchaseOrder extends Model
 {
     use HasFactory;
+    public $timestamps = false;
+    protected $connection = 'fbteknik';
+    protected $table = 'TOPTK';
+    protected $primaryKey = 'NoOP';
+    protected $fillable = [
+        'NoOP',
+        'TglPesan',
+        'NamaSupp',
+        'TotalRp',
+        'Aktif',
+        'Periode'
+    ];
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Data;
 
 use App\Exports\PurchaseOrderExport;
 use App\Http\Controllers\Controller;
+use App\Models\PurchaseOrder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Excel;
@@ -185,19 +186,21 @@ class BarangTeknikController extends Controller
 
     public function index_po(Request $request)
     {
-        $periode = $request->periode;
+        $query = new PurchaseOrder();
 
-        if ($periode) {
-            $data = DB::connection('fbteknik')->table('TOPTK')
-                ->where('Periode', $periode)
-                ->get();
+        if ($request->periode) {
+            $query->where('Periode', $request->periode);
         } else {
-            $data = DB::connection('fbteknik')->table('TOPTK')
-                ->where('Periode', date('m/Y'))
-                ->get();
+            $query->where('Periode', date('m/Y'));
         }
 
-        return view('admin.fb.index_po', compact('data', 'periode'));
+        $purchases = $query->orderBy('NoOP', 'asc')->paginate(10);
+
+        $data = [
+            'purchases' => $purchases
+        ];
+
+        return view('admin.fb.index_po', $data);
     }
 
     public function export_po(Request $request)
