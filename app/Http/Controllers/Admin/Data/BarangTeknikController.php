@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Admin\Data;
 
+use App\Exports\PurchaseOrderExport;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Excel;
 use Yajra\DataTables\DataTables;
 
 class BarangTeknikController extends Controller
@@ -181,56 +183,30 @@ class BarangTeknikController extends Controller
         return view('admin.fb.mutasi', compact('result', 'barang', 'persediaan'));
     }
 
+    public function index_po(Request $request)
+    {
+        $periode = $request->periode;
+
+        if ($periode) {
+            $data = DB::connection('fbteknik')->table('TOPTK')
+                ->where('Periode', $periode)
+                ->get();
+        } else {
+            $data = DB::connection('fbteknik')->table('TOPTK')
+                ->where('Periode', date('m/Y'))
+                ->get();
+        }
+
+        return view('admin.fb.index_po', compact('data', 'periode'));
+    }
+
     public function export_po(Request $request)
     {
-        $data = DB::connection('fbteknik')->table('TOPTK as PO')
-        ->join('TDetOPTK as DPO', 'DPO.NoOP', '=', 'PO.NoOP')
-
-        ->leftJoinSub(
-            DB::connection('fbteknik')->table('TDetBBMTK as DBBM')
-                ->join('TBBMTK as BBM', 'BBM.NoBukti', '=', 'DBBM.NoBukti')
-                ->select(
-                    'DBBM.NoOP',
-                    'DBBM.KodeBrg'
-                )
-                ->selectRaw('MIN(BBM."TglMasuk") AS "TglMasukBBM"')
-                ->groupBy(
-                    'DBBM.NoOP',
-                    'DBBM.KodeBrg'
-                ),
-            'BBM',
-            function ($join) {
-                $join->on('BBM.NoOP', '=', 'DPO.NoOP')
-                    ->on('BBM.KodeBrg', '=', 'DPO.KodeBrg');
-            }
-        )
-
-        ->where('PO.Periode', '11/2026')
-
-        ->select([
-            'PO.NoOP',
-            'PO.TglPesan',
-            'PO.NamaSupp',
-            'PO.Periode',
-            'DPO.KodeBrg',
-            'DPO.QtyS',
-            'DPO.HargaRp',
-            'BBM.TglMasukBBM',
-        ])
-
-        ->selectRaw("
-            CASE
-                WHEN BBM.\"TglMasukBBM\" IS NULL THEN 'Belum BBM'
-                ELSE 'Ada BBM'
-            END AS STATUS_BBM
-        ")
-
-        ->orderBy('PO.TglPesan')
-        ->orderBy('PO.NoOP')
-        ->get();
-
-        dd($data);
-
-            return view('admin.fb.export_po', compact('data'));
+        if ($request->periode) {
+            return Excel::download(
+                new PurchaseOrderExport($request->periode),
+                'Detail_PO_BBM_' . str_replace('/', '-', $request->periode) . '.xlsx'
+            );
+        }
     }
 }

@@ -34,6 +34,7 @@
           <strong>{{ $message }}</strong>
         </div>
       @endif
+
       
       {{-- <a href="{{ route('fb.add.bbm') }}" style="margin-bottom: 20px;" > <i class="fas fa-plus-circle fa-2x"></i></a> --}}
       <div class="card-body">
@@ -80,7 +81,7 @@
 
 @section('javascripts')
 <!-- DataTables -->
-<script> 
+<script>
    $(document).ready(function(){
      $("#data_barang").DataTable({
         // "scrollX": true,
@@ -102,14 +103,14 @@
          }
        ],
        select: true
-     });   
+     });
    });
 
    $(document).on("click", '.mutasi', function() {
     kodebarang = $(this).val();
 
     document.getElementById("kodebarang").value = kodebarang;
-    
+
    })
 </script>
 
