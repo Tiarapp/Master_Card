@@ -191,12 +191,11 @@ class BarangTeknikController extends Controller
         if ($request->periode) {
             $query->where('Periode', $request->periode);
         } else {
-            $query->where('Periode', date('m/Y'));
+            $query->where('Periode', '12/2026');
         }
 
-        $purchases = $query->orderBy('NoOP', 'asc')->paginate(10);
+        $purchases = $query->orderBy('NoOP', 'desc')->paginate(10);
 
-        // dd($purchases);
         $data = [
             'purchases' => $purchases
         ];
