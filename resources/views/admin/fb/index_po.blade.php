@@ -180,7 +180,7 @@
             <tbody class="text-gray-900 fw-semibold">
                 @foreach ($purchases as $item)
                     <tr>
-                        <td class="text-gray-800 bold">{{ $item->NoOP }}</td>
+                        <td class="text-gray-800 bold">{{ trim($item->NoOP) }}</td>
                         @php
                           $status = $item->Aktif;
                           switch ($status) {
