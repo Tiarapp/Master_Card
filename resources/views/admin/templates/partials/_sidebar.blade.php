@@ -690,6 +690,13 @@
                     </a>
                   </li>
                 @endif
+                @if (hasMenuAccess('teknik.purchase_order'))
+                  <li class="nav-item">
+                    <a href="{{ route('fb.index_po') }}" class="nav-link">
+                      <i class="fas fa-circle nav-icon"></i><p>Purchase Order</p>
+                    </a>
+                  </li>
+                @endif
               </ul>
             </li>
           @endif

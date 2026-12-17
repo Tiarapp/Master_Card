@@ -106,6 +106,7 @@ class RolePermissionSeeder extends Seeder
             // ── Teknik ───────────────────────────────────────────────────────
             ['slug' => 'teknik',             'name' => 'Teknik',           'parent_slug' => null, 'description' => 'Grup menu Teknik'],
             ['slug' => 'teknik.barang',      'name' => 'List Barang',      'parent_slug' => 'teknik', 'description' => null],
+            ['slug' => 'teknik.purchase_order', 'name' => 'Purchase Order', 'parent_slug' => 'teknik', 'description' => null],
 
             // ── HRD/GA ───────────────────────────────────────────────────────
             ['slug' => 'hrd_ga',             'name' => 'HRD/GA',           'parent_slug' => null, 'description' => 'Grup menu HRD/GA'],
