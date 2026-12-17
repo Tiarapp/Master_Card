@@ -107,14 +107,14 @@ WithStyles
         return [
             $row->TglMasuk,
             $row->TglPesan,
-            $row->NoOP,
+            trim($row->NoOP),
             $row->NamaSupp,
-            $row->CetakSbg,
-            $row->SatuanS,
+            trim($row->CetakSbg),
+            trim($row->SatuanS),
             $row->QtyS,
             $row->HargaRp,
             $row->TglMasukBBM,
-            $row->STATUS_BBM,
+            trim($row->STATUS_BBM),
         ];
     }
 
