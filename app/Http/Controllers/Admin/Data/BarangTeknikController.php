@@ -183,11 +183,12 @@ class BarangTeknikController extends Controller
 
     public function export_po(Request $request)
     {
-        $data = DB::table('TOPTK as PO')
+        DB::connection('fbteknik')->beginTransaction();
+        $data = DB::connection('fbteknik')->table('TOPTK as PO')
         ->join('TDetOPTK as DPO', 'DPO.NoOP', '=', 'PO.NoOP')
 
         ->leftJoinSub(
-            DB::table('TDetBBMTK as DBBM')
+            DB::connection('fbteknik')->table('TDetBBMTK as DBBM')
                 ->join('TBBMTK as BBM', 'BBM.NoBukti', '=', 'DBBM.NoBukti')
                 ->select(
                     'DBBM.NoOP',
