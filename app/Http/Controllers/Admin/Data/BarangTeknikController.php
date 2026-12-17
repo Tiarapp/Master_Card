@@ -183,7 +183,6 @@ class BarangTeknikController extends Controller
 
     public function export_po(Request $request)
     {
-        DB::connection('fbteknik')->beginTransaction();
         $data = DB::connection('fbteknik')->table('TOPTK as PO')
         ->join('TDetOPTK as DPO', 'DPO.NoOP', '=', 'PO.NoOP')
 
@@ -194,7 +193,7 @@ class BarangTeknikController extends Controller
                     'DBBM.NoOP',
                     'DBBM.KodeBrg'
                 )
-                ->selectRaw('MIN(BBM."TglMasuk") AS TglMasukBBM')
+                ->selectRaw('MIN(BBM."TglMasuk") AS "TglMasukBBM"')
                 ->groupBy(
                     'DBBM.NoOP',
                     'DBBM.KodeBrg'
@@ -219,12 +218,12 @@ class BarangTeknikController extends Controller
             'BBM.TglMasukBBM',
         ])
 
-        ->selectRaw('
+        ->selectRaw("
             CASE
-                WHEN BBM."TglMasukBBM" IS NULL THEN "Belum BBM"
-                ELSE "Ada BBM"
+                WHEN BBM.\"TglMasukBBM\" IS NULL THEN 'Belum BBM'
+                ELSE 'Ada BBM'
             END AS STATUS_BBM
-        ')
+        ")
 
         ->orderBy('PO.TglPesan')
         ->orderBy('PO.NoOP')
