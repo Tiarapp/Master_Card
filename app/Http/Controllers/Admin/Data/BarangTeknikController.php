@@ -196,6 +196,7 @@ class BarangTeknikController extends Controller
 
         $purchases = $query->orderBy('NoOP', 'asc')->paginate(10);
 
+        dd($purchases);
         $data = [
             'purchases' => $purchases
         ];
