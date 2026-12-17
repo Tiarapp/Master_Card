@@ -219,12 +219,12 @@ class BarangTeknikController extends Controller
             'BBM.TglMasukBBM',
         ])
 
-        ->selectRaw("
+        ->selectRaw('
             CASE
-                WHEN BBM.TglMasukBBM IS NULL THEN 'Belum BBM'
-                ELSE 'Ada BBM'
+                WHEN BBM."TglMasukBBM" IS NULL THEN "Belum BBM"
+                ELSE "Ada BBM"
             END AS STATUS_BBM
-        ")
+        ')
 
         ->orderBy('PO.TglPesan')
         ->orderBy('PO.NoOP')
