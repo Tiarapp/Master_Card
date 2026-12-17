@@ -178,11 +178,11 @@
                 </tr>
             </thead>
             <tbody class="text-gray-900 fw-semibold">
-                @foreach ($data as $data)
+                @foreach ($data as $item)
                     <tr>
-                        <td class="text-gray-800 bold">{{ $data->NoOP }}</td>
+                        <td class="text-gray-800 bold">{{ $item->NoOP }}</td>
                         @php
-                          $status = $data->Aktif;
+                          $status = $item->Aktif;
                           switch ($status) {
                             case 1:
                               $colorClass = 'success';
@@ -197,9 +197,9 @@
                               $statusText = $status;
                           }
                         @endphp
-                        <td class="text-gray-800 bold">{{ $data->TglPesan }}</td>
-                        <td class="text-gray-800 bold">{{ $data->NamaSupp }}</td>
-                        <td class="text-gray-800 bold">{{ $data->TotalRp }}</td>
+                        <td class="text-gray-800 bold">{{ $item->TglPesan }}</td>
+                        <td class="text-gray-800 bold">{{ $item->NamaSupp }}</td>
+                        <td class="text-gray-800 bold">{{ $item->TotalRp }}</td>
                         <td class="text-gray-800 bold text-{{ $colorClass }}">{{ $statusText === 'Y' ? 'Lunas' : 'Belum Lunas' }}</td>
                     </tr>
                 @endforeach
