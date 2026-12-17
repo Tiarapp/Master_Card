@@ -194,7 +194,7 @@ class BarangTeknikController extends Controller
                     'DBBM.NoOP',
                     'DBBM.KodeBrg'
                 )
-                ->selectRaw('MIN(BBM.TglMasuk) AS TglMasukBBM')
+                ->selectRaw('MIN(BBM."TglMasuk") AS TglMasukBBM')
                 ->groupBy(
                     'DBBM.NoOP',
                     'DBBM.KodeBrg'
