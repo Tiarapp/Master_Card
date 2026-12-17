@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Data;
 use App\Exports\PurchaseOrderExport;
 use App\Http\Controllers\Controller;
 use App\Models\PurchaseOrder;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Excel;
@@ -186,15 +187,17 @@ class BarangTeknikController extends Controller
 
     public function index_po(Request $request)
     {
-        $query = new PurchaseOrder();
+        $request->validate([
+            'periode' => ['nullable', 'date_format:Y-m'],
+        ]);
 
-        if ($request->periode) {
-            $query->where('Periode', $request->periode);
-        } else {
-            $query->where('Periode', '12/2026');
-        }
+        $periode = $request->filled('periode')
+            ? Carbon::createFromFormat('!Y-m', $request->input('periode'))->format('m/Y')
+            : now()->format('m/Y');
 
-        $purchases = $query->orderBy('NoOP', 'desc')->paginate(10);
+        $purchases = PurchaseOrder::where('Periode', $periode)
+            ->orderBy('NoOP', 'desc')
+            ->paginate(10);
 
         $data = [
             'purchases' => $purchases
