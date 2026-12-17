@@ -31,6 +31,9 @@ WithStyles
         return DB::connection('fbteknik')
         ->table('TOPTK as PO')
         ->join('TDetOPTK as DPO', 'DPO.NoOP', '=', 'PO.NoOP')
+        ->join('TBarang as B', 'B.KodeBrg', '=', 'DPO.KodeBrg')
+        ->join('TDetOPBTK as DOPBTK', 'DOPBTK.NoBukti', '=', 'DPO.NoOPB')
+        ->join('TOPBTK as OB', 'OB.NoBukti', '=', 'DOPBTK.NoBukti')
         ->leftJoinSub(
             DB::connection('fbteknik')->table('TDetBBMTK as DBBM')
                 ->join('TBBMTK as BBM', 'BBM.NoBukti', '=', 'DBBM.NoBukti')
@@ -61,10 +64,14 @@ WithStyles
             'PO.TglPesan',
             'PO.NamaSupp',
             'PO.Periode',
+            'B.SatuanS',
             'DPO.KodeBrg',
             'DPO.QtyS',
             'DPO.HargaRp',
             'BBM.TglMasukBBM',
+            'DOPBTK.NoBukti',
+            'DOPBTK.CetakSbg',
+            'OB.TglMasuk'
         ])
 
         ->selectRaw("
@@ -82,11 +89,12 @@ WithStyles
     public function headings(): array
     {
         return [
-            'No PO',
+            'Tanggal OPB',
             'Tanggal PO',
+            'No PO',
             'Nama Supplier',
-            'Periode',
-            'Kode Barang',
+            'Nama Item',
+            'Satuan',
             'Quantity',
             'Harga',
             'Tanggal Kedatangan',
@@ -97,11 +105,12 @@ WithStyles
     public function map($row): array
     {
         return [
-            $row->NoOP,
+            $row->TglMasuk,
             $row->TglPesan,
+            $row->NoOP,
             $row->NamaSupp,
-            $row->Periode,
-            $row->KodeBrg,
+            $row->CetakSbg,
+            $row->SatuanS,
             $row->QtyS,
             $row->HargaRp,
             $row->TglMasukBBM,
