@@ -189,13 +189,21 @@ class BarangTeknikController extends Controller
     {
         $request->validate([
             'periode' => ['nullable', 'date_format:Y-m'],
+            'search' => ['nullable', 'string', 'max:255'],
         ]);
 
         $periode = $request->filled('periode')
             ? Carbon::createFromFormat('!Y-m', $request->input('periode'))->format('m/Y')
             : now()->format('m/Y');
+        $search = trim((string) $request->input('search', ''));
 
         $purchases = PurchaseOrder::where('Periode', $periode)
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('NoOP', 'like', '%' . $search . '%')
+                        ->orWhere('NamaSupp', 'like', '%' . $search . '%');
+                });
+            })
             ->orderBy('NoOP', 'desc')
             ->paginate(10);
 
@@ -208,11 +216,19 @@ class BarangTeknikController extends Controller
 
     public function export_po(Request $request)
     {
-        if ($request->periode) {
-            return Excel::download(
-                new PurchaseOrderExport($request->periode),
-                'Detail_PO_BBM_' . str_replace('/', '-', $request->periode) . '.xlsx'
-            );
-        }
+        $request->validate([
+            'periode' => ['nullable', 'date_format:Y-m'],
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $periode = $request->filled('periode')
+            ? Carbon::createFromFormat('!Y-m', $request->input('periode'))->format('m/Y')
+            : now()->format('m/Y');
+        $search = trim((string) $request->input('search', ''));
+
+        return Excel::download(
+            new PurchaseOrderExport($periode, $search),
+            'Detail_PO_BBM_' . str_replace('/', '-', $periode) . '.xlsx'
+        );
     }
 }

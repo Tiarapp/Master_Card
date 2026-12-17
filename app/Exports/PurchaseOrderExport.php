@@ -19,10 +19,12 @@ WithStyles
 {
 
     protected $periode;
+    protected $search;
 
-    public function __construct($periode)
+    public function __construct($periode, $search = '')
     {
         $this->periode = $periode;
+        $this->search = $search;
     }
     public function collection()
     {
@@ -48,6 +50,12 @@ WithStyles
             }
         )
         ->where('PO.Periode', $this->periode)
+        ->when($this->search !== '', function ($query) {
+            $query->where(function ($query) {
+                $query->where('PO.NoOP', 'like', '%' . $this->search . '%')
+                    ->orWhere('PO.NamaSupp', 'like', '%' . $this->search . '%');
+            });
+        })
         ->select([
             'PO.NoOP',
             'PO.TglPesan',

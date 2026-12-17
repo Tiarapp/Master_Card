@@ -69,94 +69,61 @@
             </div>
           </div>
 
-          <!-- Search & Export Controls Row -->
+          <!-- Filter & Export Controls Row -->
           <div class="row g-3">
-            <!-- Search Section -->
-            <div class="col-lg-6">
-              <div class="border rounded p-3 h-100" style="background-color: #f8f9fa;">
-                <div class="d-flex align-items-center mb-3">
-                  <i class="fas fa-search text-primary me-2"></i>
-                  <h6 class="mb-0 fw-bold text-dark">Pencarian Data</h6>
-                </div>
-
-                <form action="{{ route('kontraknew') }}" method="GET" class="row g-2">
-                  <div class="col-md-8">
-                    <div class="input-group input-group-sm">
-                      <span class="input-group-text bg-white border-end-0">
-                        <i class="fas fa-search text-muted"></i>
-                      </span>
-                      <input type="text" class="form-control border-start-0" name="search"
-                             placeholder="{{ __('Cari kontrak, customer, PO, sales...') }}"
-                             value="{{ request('search') }}" autocomplete="off"
-                             title="Ketik untuk mencari data kontrak">
-                    </div>
-                  </div>
-
-                  <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary btn-sm w-100 d-flex align-items-center justify-content-center shadow-sm">
-                      <i class="fas fa-search me-1"></i>
-                      <span class="d-none d-lg-inline">Cari</span>
-                    </button>
-                  </div>
-
-                  <div class="col-md-2">
-                    <a href="{{ route('kontraknew') }}" class="btn btn-outline-secondary btn-sm w-100 d-flex align-items-center justify-content-center shadow-sm">
-                      <i class="fas fa-sync-alt me-1"></i>
-                      <span class="d-none d-lg-inline">Reset</span>
-                    </a>
-                  </div>
-                </form>
-
-                @if(request('search'))
-                  <div class="mt-2">
-                    <small class="text-muted">
-                      <i class="fas fa-filter me-1"></i>
-                      Menampilkan hasil untuk: <strong>"{{ request('search') }}"</strong>
-                    </small>
-                  </div>
-                @endif
-              </div>
-            </div>
-
-            <!-- Export Section -->
-            <div class="col-lg-6">
+            <div class="col-12">
               <div class="border rounded p-3 h-100" style="background-color: #f0f8f0;">
                 <div class="d-flex align-items-center mb-3">
-                  <i class="fas fa-file-excel text-success me-2"></i>
-                  <h6 class="mb-0 fw-bold text-dark">Export Data</h6>
+                  <i class="fas fa-filter text-success me-2"></i>
+                  <h6 class="mb-0 fw-bold text-dark">Filter dan Export PO</h6>
                 </div>
 
-                <form action="{{ route('fb.export_teknik.po') }}" method="GET" class="row g-2">
-                  <!-- Hidden search parameter untuk export dengan filter yang sama -->
-                  @if(request('search'))
-                    <input type="hidden" name="search" value="{{ request('search') }}">
-                  @endif
-
-                  <div class="col-md-8">
+                <form action="{{ route('fb.index_po') }}" method="GET" class="row g-2 align-items-center">
+                  <div class="col-md-3">
                     <div class="input-group input-group-sm">
                       <span class="input-group-text bg-white border-end-0">
                         <i class="fas fa-calendar-alt text-muted"></i>
                       </span>
                       <input type="month" name="periode" class="form-control border-start-0"
-                             value="{{ request('periode') }}" title="Periode (MM/YYYY)">
+                             value="{{ request('periode', now()->format('Y-m')) }}"
+                             title="Periode (MM/YYYY)" aria-label="Periode">
+                    </div>
+                  </div>
+
+                  <div class="col-md-5">
+                    <div class="input-group input-group-sm">
+                      <span class="input-group-text bg-white border-end-0">
+                        <i class="fas fa-search text-muted"></i>
+                      </span>
+                      <input type="search" name="search" class="form-control border-start-0"
+                             placeholder="Cari No PO atau supplier"
+                             value="{{ request('search') }}" aria-label="Cari No PO atau supplier">
                     </div>
                   </div>
 
                   <div class="col-md-2">
-                    <button type="submit" name="export_type" value="running"
+                    <button type="submit"
+                            class="btn btn-primary btn-sm w-100 d-flex align-items-center justify-content-center shadow-sm">
+                      <i class="fas fa-filter me-1"></i>
+                      <span>Filter</span>
+                    </button>
+                  </div>
+
+                  <div class="col-md-2">
+                    <button type="submit" formaction="{{ route('fb.export_teknik.po') }}"
                             class="btn btn-success btn-sm w-100 d-flex align-items-center justify-content-center shadow-sm"
-                            title="Export kontrak berjalan">
+                            title="Export hasil filter ke Excel">
                       <i class="fas fa-download me-1"></i>
-                      <span class="d-none d-lg-inline">Export</span>
+                      <span>Export</span>
                     </button>
                   </div>
                 </form>
 
-                @if(request('search'))
+                @if(request()->filled('search'))
                   <div class="mt-2">
                     <small class="text-muted">
                       <i class="fas fa-info-circle me-1"></i>
-                      Export akan menggunakan filter: <strong>"{{ request('search') }}"</strong>
+                      Pencarian aktif: <strong>"{{ request('search') }}"</strong>
                     </small>
                   </div>
                 @endif
