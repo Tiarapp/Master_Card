@@ -180,4 +180,57 @@ class BarangTeknikController extends Controller
 
         return view('admin.fb.mutasi', compact('result', 'barang', 'persediaan'));
     }
+
+    public function export_po(Request $request)
+    {
+        $data = DB::table('TOPTK as PO')
+        ->join('TDetOPTK as DPO', 'DPO.NoOP', '=', 'PO.NoOP')
+
+        ->leftJoinSub(
+            DB::table('TDetBBMTK as DBBM')
+                ->join('TBBMTK as BBM', 'BBM.NoBukti', '=', 'DBBM.NoBukti')
+                ->select(
+                    'DBBM.NoOP',
+                    'DBBM.KodeBrg'
+                )
+                ->selectRaw('MIN(BBM.TglMasuk) AS TglMasukBBM')
+                ->groupBy(
+                    'DBBM.NoOP',
+                    'DBBM.KodeBrg'
+                ),
+            'BBM',
+            function ($join) {
+                $join->on('BBM.NoOP', '=', 'DPO.NoOP')
+                    ->on('BBM.KodeBrg', '=', 'DPO.KodeBrg');
+            }
+        )
+
+        ->where('PO.Periode', '11/2026')
+
+        ->select([
+            'PO.NoOP',
+            'PO.TglPesan',
+            'PO.NamaSupp',
+            'PO.Periode',
+            'DPO.KodeBrg',
+            'DPO.QtyS',
+            'DPO.HargaRp',
+            'BBM.TglMasukBBM',
+        ])
+
+        ->selectRaw("
+            CASE
+                WHEN BBM.TglMasukBBM IS NULL THEN 'Belum BBM'
+                ELSE 'Ada BBM'
+            END AS STATUS_BBM
+        ")
+
+        ->orderBy('PO.TglPesan')
+        ->orderBy('PO.NoOP')
+        ->get();
+
+        dd($data);
+
+            return view('admin.fb.export_po', compact('data'));
+    }
 }

@@ -19,6 +19,19 @@
                     <ul class="mb-0">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
                 </div>
             @endif
+            <div class="breadcrumb row">
+                <div class="col">
+                    10
+                    Approved DT Perubahan
+                </div>
+                <div class="col">
+                    10
+                    Pending Approve
+                </div>
+                <div class="col">
+                    <a href="{{ route('admin') }}">Home</a> / Approval Perubahan DT - PPIC
+                </div>
+            </div>
             <div class="row mb-3 justify-content-end">
                 <div class="col-md-6">
                     <form method="GET" action="{{ route('ppic.dt.approval') }}" class="d-flex">
