@@ -28,7 +28,7 @@ WithStyles
     }
     public function collection()
     {
-        $data = DB::connection('fbteknik')
+        return DB::connection('fbteknik')
         ->table('TOPTK as PO')
         ->join('TDetOPTK as DPO', 'DPO.NoOP', '=', 'PO.NoOP')
         ->leftJoinSub(
