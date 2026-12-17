@@ -12,6 +12,7 @@ class PurchaseOrder extends Model
     protected $connection = 'fbteknik';
     protected $table = 'TOPTK';
     protected $primaryKey = 'NoOP';
+    public $incrementing = false;
     protected $fillable = [
         'NoOP',
         'TglPesan',
