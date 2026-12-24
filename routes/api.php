@@ -48,3 +48,8 @@ Route::post('/masterdata', [MasterdataController::class, 'store'])->name('master
 // Vehicle API route
 Route::get('/vehicle/{nopol}', [VehicleController::class, 'get_vehicle_by_nopol']);
 Route::get('/vehicle/photos/{id}', [VehicleController::class, 'get_vehicle_by_transaction']);
+
+//Finish Good API routes
+use App\Http\Controllers\Api\FinishGoodController;
+Route::get('/finish-goods', [FinishGoodController::class, 'get_finish_goods']);
+Route::get('/finish-goods/{id}', [FinishGoodController::class, 'get_finish_goods']);
