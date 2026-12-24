@@ -108,7 +108,7 @@ WithStyles
             $row->TglMasuk,
             $row->TglPesan,
             trim($row->NoOP),
-            $row->NamaSupp,
+            trim($row->NamaSupp),
             trim($row->CetakSbg),
             trim($row->SatuanS),
             $row->QtyS,
