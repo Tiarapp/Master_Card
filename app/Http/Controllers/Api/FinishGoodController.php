@@ -14,30 +14,25 @@ class FinishGoodController extends Controller
             DB::connection('firebird2')->beginTransaction();
         $search = $request->input('search');
 
+        $latestStock = DB::connection('firebird2')
+            ->table('TPersediaan as P')
+            ->whereColumn('P.KodeBrg', 'B.KodeBrg')
+            ->orderByRaw('CAST(SUBSTRING("P"."Periode" FROM 4 FOR 4) AS INTEGER) DESC')
+            ->orderByRaw('CAST(SUBSTRING("P"."Periode" FROM 1 FOR 2) AS INTEGER) DESC')
+            ->orderByDesc('P.NoUrut')
+            ->orderByDesc('P.SaldoAwalCrt')
+            ->orderByDesc('P.SaldoAkhirCrt')
+            ->orderByDesc('P.SaldoAkhirKg')
+            ->limit(1);
+
         $query = DB::connection('firebird2')
             ->table('TBarangConv as B')
-            ->leftJoin('TPersediaan as P', function ($join) {
-                $join->on('B.KodeBrg', '=', 'P.KodeBrg')
-                    ->where('P.RDB$DB_KEY', '=', function ($query) {
-                        $query->from('TPersediaan as P2')
-                            ->selectRaw('"P2".RDB$DB_KEY')
-                            ->whereColumn('P2.KodeBrg', 'B.KodeBrg')
-                            ->orderByRaw('CAST(SUBSTRING("P2"."Periode" FROM 4 FOR 4) AS INTEGER) DESC')
-                            ->orderByRaw('CAST(SUBSTRING("P2"."Periode" FROM 1 FOR 2) AS INTEGER) DESC')
-                            ->orderByDesc('P2.NoUrut')
-                            ->limit(1);
-                    });
-            })
-            ->select([
-                'B.KodeBrg',
-                'B.NamaBrg',
-                'B.BeratStandart',
-                'P.NoUrut',
-                'P.Periode',
-                'P.SaldoAwalCrt',
-                'P.SaldoAkhirCrt',
-                'P.SaldoAkhirKg',
-            ]);
+            ->select(['B.KodeBrg', 'B.NamaBrg', 'B.BeratStandart']);
+
+        // Use the same tie-breakers for every column so they come from the same stock row.
+        foreach (['NoUrut', 'Periode', 'SaldoAwalCrt', 'SaldoAkhirCrt', 'SaldoAkhirKg'] as $column) {
+            $query->selectSub((clone $latestStock)->select('P.' . $column), $column);
+        }
 
         // Search barang
         if (!empty($search)) {

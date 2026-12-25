@@ -30,12 +30,13 @@ class FinishGoodControllerTest extends TestCase
                 public function select($query, $bindings = [], $useReadPdo = true)
                 {
                     if ($this->pretending()) {
-                        return parent::select($query, $bindings, $useReadPdo);
+                        parent::select($query, $bindings, $useReadPdo);
+                        return stripos($query, 'count(*)') !== false ? [(object) ['aggregate' => 1]] : [];
                     }
 
                     $query = str_replace(
-                        ['SUBSTRING("P2"."Periode" FROM 4 FOR 4)', 'SUBSTRING("P2"."Periode" FROM 1 FOR 2)'],
-                        ['SUBSTR("P2"."Periode", 4, 4)', 'SUBSTR("P2"."Periode", 1, 2)'],
+                        ['SUBSTRING("P"."Periode" FROM 4 FOR 4)', 'SUBSTRING("P"."Periode" FROM 1 FOR 2)'],
+                        ['SUBSTR("P"."Periode", 4, 4)', 'SUBSTR("P"."Periode", 1, 2)'],
                         $query
                     );
                     if (strpos($query, ' CONTAINING ?') !== false) {
@@ -64,8 +65,7 @@ class FinishGoodControllerTest extends TestCase
             $table->string('NamaBrg');
             $table->integer('BeratStandart');
         });
-        $schema->create('PERSEDIAAN', function (Blueprint $table) {
-            $table->string('RDB$DB_KEY');
+        $schema->create('TPersediaan', function (Blueprint $table) {
             $table->string('KodeBrg');
             $table->integer('NoUrut');
             $table->string('Periode');
@@ -79,13 +79,14 @@ class FinishGoodControllerTest extends TestCase
             ['KodeBrg' => 'C', 'NamaBrg' => 'Other', 'BeratStandart' => 3],
         ]);
         foreach ([
-            ['old', 'A', 9, '12/2025', 9],
-            ['earlier', 'A', 1, '01/2026', 1],
-            ['latest', 'A', 2, '01/2026', 2],
-            ['b', 'B', 1, '11/2026', 3],
-        ] as [$key, $code, $sequence, $period, $balance]) {
-            $db->table('PERSEDIAAN')->insert([
-                'RDB$DB_KEY' => $key, 'KodeBrg' => $code, 'NoUrut' => $sequence,
+            ['A', 9, '12/2025', 9],
+            ['A', 1, '01/2026', 1],
+            ['A', 2, '01/2026', 2],
+            ['A', 2, '01/2026', 4],
+            ['B', 1, '11/2026', 3],
+        ] as [$code, $sequence, $period, $balance]) {
+            $db->table('TPersediaan')->insert([
+                'KodeBrg' => $code, 'NoUrut' => $sequence,
                 'Periode' => $period, 'SaldoAwalCrt' => 0,
                 'SaldoAkhirCrt' => $balance, 'SaldoAkhirKg' => $balance,
             ]);
@@ -98,7 +99,8 @@ class FinishGoodControllerTest extends TestCase
         $this->assertSame(2, $result['data']['total']);
         $this->assertSame('A', $result['data']['data'][0]['KodeBrg']);
         $this->assertSame('01/2026', $result['data']['data'][0]['Periode']);
-        $this->assertSame(2, $result['data']['data'][0]['SaldoAkhirCrt']);
+        $this->assertSame(4, $result['data']['data'][0]['SaldoAkhirCrt']);
+        $this->assertSame(4, $result['data']['data'][0]['SaldoAkhirKg']);
 
         $result = $controller->get_finish_goods(new Request(['search' => 'Other']))
             ->getData(true);
@@ -109,12 +111,14 @@ class FinishGoodControllerTest extends TestCase
         $queries = $db->pretend(function () use ($controller) {
             $controller->get_finish_goods(new Request(['search' => 'box']));
         });
-        $sql = $queries[0]['query'];
-        $this->assertStringContainsString('select first 1 "P2".RDB$DB_KEY', $sql);
-        $this->assertStringContainsString('SUBSTRING("P2"."Periode" FROM 4 FOR 4)', $sql);
+        $this->assertStringContainsString('count(*)', $queries[0]['query']);
+        $sql = $queries[1]['query'];
+        $this->assertStringContainsString('select first 1 "P"."NoUrut"', $sql);
+        $this->assertStringContainsString('SUBSTRING("P"."Periode" FROM 4 FOR 4)', $sql);
         $this->assertStringContainsString('"B"."KodeBrg" CONTAINING ?', $sql);
+        $this->assertStringNotContainsString('RDB$DB_KEY', $sql);
         $this->assertStringNotContainsString('ROW_NUMBER()', $sql);
-        $this->assertSame(['box', 'box'], $queries[0]['bindings']);
+        $this->assertSame(['box', 'box'], $queries[1]['bindings']);
         DB::purge('firebird2');
     }
 }
