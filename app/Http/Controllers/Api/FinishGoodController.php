@@ -16,10 +16,10 @@ class FinishGoodController extends Controller
 
         $query = DB::connection('firebird2')
             ->table('TBarangConv as B')
-            ->leftJoin('PERSEDIAAN as P', function ($join) {
+            ->leftJoin('TPersediaanConv as P', function ($join) {
                 $join->on('B.KodeBrg', '=', 'P.KodeBrg')
                     ->where('P.RDB$DB_KEY', '=', function ($query) {
-                        $query->from('PERSEDIAAN as P2')
+                        $query->from('TPersediaanConv as P2')
                             ->selectRaw('"P2".RDB$DB_KEY')
                             ->whereColumn('P2.KodeBrg', 'B.KodeBrg')
                             ->orderByRaw('CAST(SUBSTRING("P2"."Periode" FROM 4 FOR 4) AS INTEGER) DESC')
