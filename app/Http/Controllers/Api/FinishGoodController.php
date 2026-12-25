@@ -11,7 +11,7 @@ class FinishGoodController extends Controller
     public function get_finish_goods(Request $request)
     {
         try{
-
+            DB::connection('firebird2')->beginTransaction();
         $search = $request->input('search');
 
         $query = DB::connection('firebird2')
