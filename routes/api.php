@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\BbmController;
 use App\Http\Controllers\Api\KontrakController;
 use App\Http\Controllers\Api\MasterdataController;
 use App\Http\Controllers\Api\VehicleController;
+use App\Http\Controllers\Api\FinishGoodController;
 
 /*
 |--------------------------------------------------------------------------
@@ -50,6 +51,5 @@ Route::get('/vehicle/{nopol}', [VehicleController::class, 'get_vehicle_by_nopol'
 Route::get('/vehicle/photos/{id}', [VehicleController::class, 'get_vehicle_by_transaction']);
 
 //Finish Good API routes
-use App\Http\Controllers\Api\FinishGoodController;
 Route::get('/finish-goods', [FinishGoodController::class, 'get_finish_goods']);
 Route::get('/finish-goods/{id}', [FinishGoodController::class, 'get_finish_goods']);
