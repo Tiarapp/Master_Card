@@ -43,8 +43,8 @@ class FinishGoodController extends Controller
         }
 
         $data = $query
-            ->orderBy('B.KodeBrg')
-            ->paginate($request->input('per_page', 20));
+            ->orderBy('B.KodeBrg');
+            // ->paginate($request->input('per_page', 20));
 
         return response()->json([
             'success' => true,

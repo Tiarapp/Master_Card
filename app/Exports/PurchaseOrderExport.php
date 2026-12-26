@@ -31,9 +31,12 @@ WithStyles
         return DB::connection('fbteknik')
         ->table('TOPTK as PO')
         ->join('TDetOPTK as DPO', 'DPO.NoOP', '=', 'PO.NoOP')
-        ->join('TBarang as B', 'B.KodeBrg', '=', 'DPO.KodeBrg')
-        ->join('TDetOPBTK as DOPBTK', 'DOPBTK.NoBukti', '=', 'DPO.NoOPB')
-        ->join('TOPBTK as OB', 'OB.NoBukti', '=', 'DOPBTK.NoBukti')
+        ->leftJoin('TBarang as B', 'B.KodeBrg', '=', 'DPO.KodeBrg')
+        ->leftJoin('TDetOPBTK as DOPBTK', function ($join) {
+            $join->on('DOPBTK.NoBukti', '=', 'DPO.NoOPB')
+                ->on('DOPBTK.KodeBrg', '=', 'DPO.KodeBrg');
+        })
+        ->leftJoin('TOPBTK as OB', 'OB.NoBukti', '=', 'DPO.NoOPB')
         ->leftJoinSub(
             DB::connection('fbteknik')->table('TDetBBMTK as DBBM')
                 ->join('TBBMTK as BBM', 'BBM.NoBukti', '=', 'DBBM.NoBukti')
@@ -81,8 +84,7 @@ WithStyles
             END AS STATUS_BBM
         ")
 
-        ->orderBy('PO.TglPesan')
-        ->orderBy('PO.NoOP')
+        ->orderByDesc('PO.NoOP')
         ->get();
     }
 
@@ -108,9 +110,9 @@ WithStyles
             $row->TglMasuk,
             $row->TglPesan,
             trim($row->NoOP),
-            trim($row->NamaSupp),
-            trim($row->CetakSbg),
-            trim($row->SatuanS),
+            trim($row->NamaSupp ?? ''),
+            trim($row->CetakSbg ?? ''),
+            trim($row->SatuanS ?? ''),
             $row->QtyS,
             $row->HargaRp,
             $row->TglMasukBBM,
