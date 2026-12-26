@@ -84,7 +84,7 @@ WithStyles
             END AS STATUS_BBM
         ")
         ->orderBy('PO.TglPesan', 'asc')
-        ->orderByDesc('PO.NoOP')
+        ->orderBy('PO.NoOP', 'asc')
         ->get();
     }
 
