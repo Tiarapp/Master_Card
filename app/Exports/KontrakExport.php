@@ -33,7 +33,7 @@ class KontrakExport implements FromArray, WithHeadings, WithStyles, ShouldAutoSi
     public function array(): array
     {
         $query = Kontrak_M::with([
-            'kontrak_d.mc:id,namaBarang,gramSheetBoxKontrak,tipeBox',
+            'kontrak_d.mc:id,namaBarang,gramSheetBoxKontrak,tipeBox,kodeBarang',
             'kontrak_d:kontrak_m_id,mc_id,pcsKontrak,kgKontrak,harga_pcs,amountTotal',
             'realisasi:kontrak_m_id,opi_id,tanggal_kirim,qty_kirim',
             'opis' => function ($q) {
