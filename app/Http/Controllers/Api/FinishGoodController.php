@@ -59,4 +59,24 @@ class FinishGoodController extends Controller
         }
         // return response()->json($finishGoods);
     }
+
+    public function get_finish_good_detail($kodeBrg)
+    {
+        try {
+            $detail = DB::connection('firebird2')
+                ->table('TBarangConv as B')
+                ->where('B.KodeBrg', $kodeBrg)
+                ->first();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Detail barang berhasil diambil',
+                'data' => $detail
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
 }

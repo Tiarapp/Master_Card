@@ -145,6 +145,7 @@ class KontrakExport implements FromArray, WithHeadings, WithStyles, ShouldAutoSi
                     $kontrak->min_tgl_kirim
                         ? \Carbon\Carbon::parse($kontrak->min_tgl_kirim)->format('d/m/Y')
                         : '-',
+                    $kontrak->kontrak_d->mc->kodeBarang ?? '-',
                     $kontrak->kontrak_d->mc->namaBarang ?? '-',
                     $kontrak->kontrak_d->mc->tipeBox ?? '-',
                     number_format($gram, 3, '.', ''),
@@ -204,6 +205,7 @@ class KontrakExport implements FromArray, WithHeadings, WithStyles, ShouldAutoSi
             'PO Customer',
             'Nama Sales',
             'Tanggal Kirim (Est)',
+            'Kode Barang',
             'Nama Barang',
             'Tipe Box',
             'Gram',
